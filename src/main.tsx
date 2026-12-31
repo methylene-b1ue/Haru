@@ -1,11 +1,12 @@
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { flush, load } from './engine/store'
+import { Net } from './ui/Net'
 import { probe } from './ui/push'
 import './app.css'
 
 void load().then(probe)
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(<Net><App /></Net>)
 addEventListener('pagehide', flush)
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush() })
 if (navigator.storage?.persist && self === top) void navigator.storage.persist().catch(() => false)

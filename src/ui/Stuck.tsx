@@ -47,7 +47,7 @@ export function Pull({ s, night, nav }: { s: State; night: boolean; nav: Nav }) 
     <Scene dye="jjok" night={night} onClose={nav.reset} closeLabel="닫기"
       foot={g ? <><button className="btn" onClick={() => { begin(Date.now(), g.thing, lv); nav.reset() }}>이걸로 할게요</button><button className="text center" onClick={() => { setGot(null); setRound(round + 1) }}>다시 뽑기</button></> : undefined}>
       {g ? <><p className="meta">{AREAS[g.thing.area].name} · {minutes(g.thing.steps[lv].m)}</p><h1 className="big in">{g.thing.steps[lv].t}</h1></> : <>
-        <h1 className="big">한 가닥만 당겨 보세요</h1><p className="lead">뭐가 나와도 1분 남짓이에요.</p>
+        <h1 className="big">한 가닥만 당겨 보세요</h1><p className="lead">뭐가 나와도 금방 끝나는 크기예요.</p>
         <div className="threads">{three.map((x, i) => <button key={x.thing.id} style={dyeVars((['gam', 'chija', 'honghwa'] as const)[i], night)} aria-label={`${i + 1}번째 실 당기기`} onClick={() => { sfx.fold(); setGot(i) }}><i /><b /></button>)}</div></>}
     </Scene>
   )
@@ -132,7 +132,7 @@ const FACTS: Record<string, string> = {
   '나는 왜 이럴까': '시작이 어려운 건 성격이 아니라 뇌가 일을 꺼내 쓰는 방식과 관련이 있어요. 성인 ADHD에서 반복해서 확인된 특징이에요.',
   '남들은 다 하는데': '보이는 건 남들이 한 결과이고, 내가 아는 건 내가 하는 과정이에요. 둘은 같은 자로 잴 수 없어요.',
   '또 미뤘어': '미루기는 하려던 걸 제때 떠올리는 힘과 이어져 있어요. 마음이 없어서가 아니에요.',
-  '나는 게을러': '게으른 사람은 이렇게 괴로워하지 않아요. 하고 싶은데 안 되니까 괴로운 거예요.',
+  '나는 게을러': '하고 싶은 마음이 있으니까 괴로운 거예요. 마음이 없는 것과 몸이 안 움직이는 건 다른 일이에요.',
   '이미 늦었어': '제일 이른 때는 지났을지 몰라요. 그다음으로 이른 때는 지금이에요.',
 }
 const REPLIES = ['오늘 많이 힘들었겠다. 그래도 여기까지 왔네.', '그 상황이면 누구라도 멈췄을 거야.', '오늘은 작은 거 하나면 돼. 나머지는 내일 보자.', '너는 네가 생각하는 것보다 애쓰고 있어.']

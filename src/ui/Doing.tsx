@@ -72,6 +72,8 @@ export function Doing({ s, night, nav, onSewn }: { s: State; night: boolean; nav
           <button aria-pressed={a.mode === 'together'} onClick={() => setMode(a.mode === 'together' ? 'plain' : 'together')}>같이 하기</button>
           <button aria-pressed={rain} onClick={() => setRain(!rain)}>빗소리</button>
           {typeof DeviceOrientationEvent !== 'undefined' && 'ontouchstart' in window && <button aria-pressed={flip !== 'off'} onClick={async () => { if (flip !== 'off') setFlip('off'); else if (await allowMotion()) setFlip('ready') }}>폰 엎어 두기</button>}
+        </div>
+        <div className="tools">
           <button onClick={() => nav.go({ v: 'stuck' })}>막혔어요</button>
           <button onClick={dropActive}>없던 일로</button>
         </div>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { DYES, contrast, mix, type Dye } from '../engine/dyes'
 
 export type Go = (v: View) => void
@@ -40,7 +40,12 @@ export function Page({ title, lead, dye = 'jjok', night, onBack, children, foot,
   title: string; lead?: ReactNode; dye?: Dye; night: boolean; onBack?: () => void; children?: ReactNode; foot?: ReactNode; className?: string
 }) {
   const h = useRef<HTMLHeadingElement>(null)
-  useEffect(() => { h.current?.focus({ preventScroll: true }) }, [title])
+  // 화면이 바뀌면 제목부터 읽히게 한다. 이미 입력 칸이 초점을 받았으면 뺏지 않는다.
+  useEffect(() => {
+    const a = document.activeElement
+    if (!a || a === document.body || !h.current?.closest('main')?.contains(a) || a.tagName === 'BUTTON') h.current?.focus({ preventScroll: true })
+  }, [title])
+  useLayoutEffect(() => { scrollTo(0, 0) }, [title])
   return (
     <main className={'page ' + className} style={dyeVars(dye, night)}>
       <header className="page-top">
@@ -56,6 +61,7 @@ export function Page({ title, lead, dye = 'jjok', night, onBack, children, foot,
 
 /** 넓은 색면 위의 한 장면(흐름 화면) */
 export function Scene({ dye, night, onClose, closeLabel = '그만하기', children, foot }: { dye: Dye; night: boolean; onClose?: () => void; closeLabel?: string; children: ReactNode; foot?: ReactNode }) {
+  useLayoutEffect(() => { scrollTo(0, 0) }, [])
   return (
     <main className="scene" style={dyeVars(dye, night)}>
       {onClose && <button className="ghost scene-x" onClick={onClose}><Icon n="close" /> <span>{closeLabel}</span></button>}

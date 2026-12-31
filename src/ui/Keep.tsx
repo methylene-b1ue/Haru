@@ -44,7 +44,7 @@ export function Catch({ s, night, nav }: { s: State; night: boolean; nav: Nav })
   const left = s.items.filter((i) => !i.done && !i.drawer).length
   return (
     <Page title="머릿속에 있는 것" lead="쏟아 놓기만 하면 돼요. 정리는 여기서 할게요." dye="podo" night={night} onBack={nav.back}
-      foot={<button className="btn" onClick={put} disabled={!t.trim()}>꺼내 놓기</button>}>
+      foot={got.length > 0 && !t.trim() ? <button className="btn" onClick={nav.back}>다 꺼냈어요</button> : <button className="btn" onClick={put} disabled={!t.trim()}>꺼내 놓기</button>}>
       <label className="sr" htmlFor="dump">머릿속에 있는 것</label>
       <div className="pad"><textarea id="dump" rows={5} value={t} autoFocus onChange={(e) => setT(e.target.value)} placeholder={'내일 3시 치과\n금요일까지 세금\n엄마한테 답장'} />
         {Speech && <button className={'mic' + (hear ? ' on' : '')} onClick={talk} aria-pressed={hear}><Icon n="mic" s={20} />{hear ? '듣고 있어요' : '말로 하기'}</button>}</div>

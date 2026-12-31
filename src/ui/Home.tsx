@@ -10,7 +10,7 @@ import type { Sky } from '../engine/sun'
 import { whyFor } from '../engine/evidence'
 import { Cloth } from './Cloth'
 import { Icon, dyeVars, say, type Nav } from './bits'
-import { calmMotion } from './hooks'
+import { FoldCard, type Folder } from './Fold'
 import { sfx } from './sound'
 import { canInstall, install, isIOS, isInstalled } from './install'
 
@@ -151,9 +151,7 @@ function Now({ s, now, night, nav, posture, rest }: { s: State; now: number; nig
   const out = leaving(s, now)
   const g = list[0]
   const [lv, setLv] = useState<{ id: string; level: number } | null>(null)
-  const [flap, setFlap] = useState(false)
-  const box = useRef<HTMLElement>(null)
-  const drag = useRef<number | null>(null)
+  const folder = useRef<Folder>(null)
   if (out) return <LeaveCard title={out.knot.title} at={out.at} leave={out.leave} now={now} night={night} onGo={() => nav.go({ v: 'leave', id: out.knot.id })} />
   const level = lv && lv.id === g.thing.id ? lv.level : g.level
   const step = g.thing.steps[level]
@@ -161,14 +159,6 @@ function Now({ s, now, night, nav, posture, rest }: { s: State; now: number; nig
   const isUp = g.thing.id === 'up'
   const skipped = Object.values(day.skips).reduce((a, b) => a + b, 0)
 
-  const fold = () => {
-    if (level >= max || flap) return
-    sfx.fold()
-    if (calmMotion()) { setLv({ id: g.thing.id, level: level + 1 }); return }
-    setFlap(true)
-    setTimeout(() => { setLv({ id: g.thing.id, level: level + 1 }); setFlap(false) }, 430)
-    say(`접었어요. ${g.thing.steps[level + 1].t}`)
-  }
   const start = () => {
     sfx.tap()
     if (isUp) nav.go({ v: 'wakeflow' })
@@ -177,11 +167,10 @@ function Now({ s, now, night, nav, posture, rest }: { s: State; now: number; nig
   const other = () => { sfx.tap(); setLv(null); skip(Date.now(), g.thing.id) }
 
   return (
-    <section ref={box} className={'card now' + (flap ? ' folding' : '')} data-fold={Math.min(3, level)} style={dyeVars(AREAS[g.thing.area].dye, night)}
-      onPointerDown={(e) => { drag.current = e.clientY }}
-      onPointerUp={(e) => { if (drag.current !== null && e.clientY - drag.current > 56 && !isUp) fold(); drag.current = null }}>
-      <div className="flap" aria-hidden="true" />
-      <div className="card-in">
+    <FoldCard ref={folder} fold={level} style={dyeVars(AREAS[g.thing.area].dye, night)}
+      next={level < max && !isUp ? { t: g.thing.steps[level + 1].t, time: minutes(g.thing.steps[level + 1].m) } : null}
+      onFolded={() => { setLv({ id: g.thing.id, level: level + 1 }); say(`접었어요. ${g.thing.steps[level + 1].t}`) }}
+      inner={<div className="card-in">
         <p className="meta"><span>{AREAS[g.thing.area].name}</span><span>{minutes(step.m)}</span>
           <button className="why" onClick={() => nav.go({ v: 'why', id: isUp ? 'ba' : whyFor(g.thing.area, level) })}>왜 이걸?</button></p>
         <h1 key={step.t}>{step.t}</h1>
@@ -190,18 +179,18 @@ function Now({ s, now, night, nav, posture, rest }: { s: State; now: number; nig
           {level === max ? '더 접을 수 없을 만큼 작아요' : `원래는 ‘${g.thing.steps[0].t}’`}
           <button className="text" onClick={() => { sfx.tap(); setLv({ id: g.thing.id, level: level - 1 }) }}>펼치기</button></p>}
         {skipped >= 3 && !isUp && <p className="reason">고르는 것도 힘이 드는 일이에요. <button className="text" onClick={() => nav.go({ v: 'pull' })}>대신 뽑아 줄까요?</button></p>}
-      </div>
+      </div>}>
       <div className="acts">
         <button className="btn" onClick={start}>{isUp ? '발가락부터 할게요' : '할게요'}</button>
         <div className="pair">
-          {!isUp && <button className="btn line" onClick={fold} disabled={level >= max}><Icon n="fold" s={20} />더 작게</button>}
+          {!isUp && <button className="btn line" onClick={() => folder.current?.fold()} disabled={level >= max}><Icon n="fold" s={20} />더 작게</button>}
           <button className="btn line" onClick={other}><Icon n="other" s={20} />다른 거</button>
           {posture !== 'stand' && isUp && <button className="btn line" onClick={() => setPosture(Date.now(), 'sit')}>앉았어요</button>}
         </div>
         {(posture === 'bed' || day.thread === 1) && !rest && day.pieces.length > 0 && <button className="text center" onClick={() => setRest(Date.now(), true)}>오늘은 쉬는 날로 할래요</button>}
         {rest && <button className="text center" onClick={() => setRest(Date.now(), false)}>쉬는 날이에요. 다시 바꾸기</button>}
       </div>
-    </section>
+    </FoldCard>
   )
 }
 
