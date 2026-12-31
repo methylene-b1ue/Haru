@@ -23,17 +23,17 @@ function weave(seed: number, px: number): HTMLCanvasElement {
   const key = seed + ':' + px
   const hit = weaves.get(key)
   if (hit) return hit
-  const n = Math.round(150 * px)
+  const n = Math.round(230 * px)
   const c = document.createElement('canvas')
   c.width = c.height = n
   const g = c.getContext('2d')!
   const r = rng(seed)
   const line = (v: boolean) => {
-    for (let i = 0; i < n; i += px * 1.5) {
+    for (let i = 0; i < n; i += px * 1.15) {
       const slub = r()
-      g.globalAlpha = 0.05 + slub * slub * 0.17
-      g.fillStyle = r() < 0.62 ? '#2a2218' : '#ffffff'
-      const w = px * (0.45 + r() * 0.65)
+      g.globalAlpha = 0.035 + slub ** 9 * 0.13
+      g.fillStyle = r() < 0.6 ? '#2a2218' : '#ffffff'
+      const w = px * (0.4 + r() * 0.45)
       v ? g.fillRect(i, 0, w, n) : g.fillRect(0, i, n, w)
     }
   }
@@ -65,7 +65,7 @@ export function drawCloth(g: CanvasRenderingContext2D, cells: Cell[], W: number,
   const light = o.light ?? NOON
   const px = o.px ?? 1
   const sx = W / unitW, sy = H / unitH
-  const dim = 0.44 + 0.56 * light.day
+  const dim = 0.74 + 0.26 * light.day
   g.save()
   // 천 뒤의 빛
   const back = g.createRadialGradient(W * light.x, H * light.y, 0, W * light.x, H * light.y, Math.hypot(W, H) * 0.95)
@@ -110,7 +110,7 @@ export function drawCloth(g: CanvasRenderingContext2D, cells: Cell[], W: number,
     g.strokeStyle = mix(col, '#1c1408', 0.7)
     g.stroke()
     g.restore()
-    if (o.stitches !== false && seam > 2.2 * px * 0.8) stitch(g, c, sx, sy, seam * 1.55, px, col, isNew ? t : 1)
+    if (o.stitches !== false && c.id !== null) stitch(g, c, sx, sy, seam * 1.55, px, col, isNew ? t : 1)
     if (o.focus && c.id === o.focus) {
       path(g, c.poly, sx, sy)
       g.lineWidth = 3 * px
@@ -118,14 +118,30 @@ export function drawCloth(g: CanvasRenderingContext2D, cells: Cell[], W: number,
       g.stroke()
     }
   }
-  // 빛이 천을 통과해 번지는 느낌
+  shine(g, light, W, H)
+  g.restore()
+}
+
+/** 빛이 천을 통과해 번지고, 밤에는 가장자리가 어둠에 잠긴다. */
+function shine(g: CanvasRenderingContext2D, light: Light, W: number, H: number) {
+  const x = W * light.x, y = H * light.y, R = Math.hypot(W, H)
   g.globalCompositeOperation = 'soft-light'
-  const bloom = g.createRadialGradient(W * light.x, H * light.y, 0, W * light.x, H * light.y, Math.hypot(W, H) * 0.7)
-  bloom.addColorStop(0, `rgba(255,250,228,${0.35 + 0.4 * light.day})`)
-  bloom.addColorStop(1, 'rgba(20,24,40,0.28)')
+  const bloom = g.createRadialGradient(x, y, 0, x, y, R * 0.7)
+  bloom.addColorStop(0, `rgba(255,250,228,${0.55 + 0.25 * light.day})`)
+  bloom.addColorStop(1, `rgba(20,24,40,${0.42 - 0.2 * light.day})`)
   g.fillStyle = bloom
   g.fillRect(0, 0, W, H)
-  g.restore()
+  if (light.day < 0.9) {
+    g.globalCompositeOperation = 'multiply'
+    const k = (0.9 - light.day) / 0.75
+    const dusk = g.createRadialGradient(x, y, 0, x, y, R * 0.72)
+    dusk.addColorStop(0, 'rgba(255,238,206,1)')
+    dusk.addColorStop(0.35, mix('#ffffff', '#c9a98f', k))
+    dusk.addColorStop(1, mix('#ffffff', '#27294a', k))
+    g.fillStyle = dusk
+    g.fillRect(0, 0, W, H)
+  }
+  g.globalCompositeOperation = 'source-over'
 }
 
 function stitch(g: CanvasRenderingContext2D, c: Cell, sx: number, sy: number, inset: number, px: number, col: string, t: number) {
@@ -133,9 +149,7 @@ function stitch(g: CanvasRenderingContext2D, c: Cell, sx: number, sy: number, in
   if (Math.min(b.w * sx, b.h * sy) < inset * 5) return
   const [cx, cy] = [centroid(c.poly)[0] * sx, centroid(c.poly)[1] * sy]
   const pts = c.poly.map(([x, y]) => [x * sx, y * sy] as Pt)
-  const k = 1 - (inset * 2) / Math.min(b.w * sx, b.h * sy)
   const kx = 1 - (inset * 2) / (b.w * sx), ky = 1 - (inset * 2) / (b.h * sy)
-  void k
   const q = pts.map(([x, y]) => [cx + (x - cx) * kx, cy + (y - cy) * ky] as Pt)
   let len = 0
   q.forEach((p, i) => { const n = q[(i + 1) % q.length]; len += Math.hypot(n[0] - p[0], n[1] - p[1]) })

@@ -19,6 +19,7 @@ const SS = 20
 
 export function past(label: string): string {
   const x = label.trim()
+  if (/요$/.test(x)) return x
   if (!x.endsWith('기') || x.length < 2 || !isHan(x[x.length - 2])) return `${josa(x, '을', '를')} 했어요`
   const stem = x.slice(0, -1)
   const last = stem[stem.length - 1]

@@ -13,7 +13,7 @@ export const DYES: Record<Dye, { name: string; shades: [string, string, string, 
   somok: { name: '소목', shades: ['#8c2733', '#ad4249', '#c97a7a', '#dfadaa'] },
   podo: { name: '포도', shades: ['#4d3a66', '#725c8d', '#a08fb5', '#c9bfd5'] },
   ok: { name: '옥', shades: ['#1f6f6b', '#4a9a92', '#8cc0b6', '#bfdcd3'] },
-  mosi: { name: '소색', shades: ['#f4f0e4', '#eae6da', '#f9f7f0', '#e2dfd4'] },
+  mosi: { name: '소색', shades: ['#f3efe2', '#e2e0d0', '#fbfaf4', '#d6d8c9'] },
 }
 
 export function mix(a: string, b: string, t: number): string {
