@@ -16,6 +16,7 @@ let ready = false
 const subs = new Set<() => void>()
 const past: State[] = []
 let timer: ReturnType<typeof setTimeout> | undefined
+let savedAt = 0
 
 function save() {
   clearTimeout(timer)
@@ -24,7 +25,7 @@ function save() {
 export function flush() {
   clearTimeout(timer)
   if (!ready) return
-  const snap = state
+  const snap: State = { ...state, saved: (savedAt = Date.now()) }
   void idbSet('state', snap)
   try { localStorage.setItem('haru', JSON.stringify(snap)) } catch { /* 저장 공간이 없으면 IndexedDB만 쓴다 */ }
   void getRemote()?.save(snap)
@@ -42,19 +43,25 @@ export function heal(x: unknown): State | null {
 }
 
 export async function load(): Promise<void> {
-  let got: State | null = null
-  try { got = heal(await idbGet('state')) } catch { /* 아래에서 다른 저장소를 본다 */ }
-  if (!got) try { got = heal(JSON.parse(localStorage.getItem('haru') ?? 'null')) } catch { /* 새로 시작 */ }
-  const r = getRemote()
-  if (r) try {
-    const cloud = heal(await r.load())
-    if (cloud && (!got || lastTouch(cloud) > lastTouch(got))) got = cloud
-  } catch { /* 기기 저장분으로 연다 */ }
+  // 급히 닫으면 두 저장소가 어긋날 수 있다. 가장 나중에 저장된 것을 연다.
+  const all: (State | null)[] = []
+  try { all.push(heal(await idbGet('state'))) } catch { /* 다른 저장소를 본다 */ }
+  all.push(local())
+  try { const r = getRemote(); if (r) all.push(heal(await r.load())) } catch { /* 기기 저장분으로 연다 */ }
+  const got = all.filter((x): x is State => !!x).sort((a, b) => when(b) - when(a))[0]
+  if (got) savedAt = got.saved ?? 0
   if (got) state = got
   ready = true
   subs.forEach((f) => f())
 }
-const lastTouch = (s: State) => Math.max(s.created, ...Object.values(s.days).map((d) => d.last))
+const when = (s: State) => s.saved ?? Math.max(s.created, ...Object.values(s.days).map((d) => d.last))
+function local(): State | null { try { return heal(JSON.parse(localStorage.getItem('haru') ?? 'null')) } catch { return null } }
+/** 다른 탭에서 바뀐 것이 있으면 따라간다. 두 탭이 서로의 기록을 덮어쓰지 않도록. */
+export function catchUp() {
+  if (!ready) return
+  const l = local()
+  if (l && (l.saved ?? 0) > savedAt) { savedAt = l.saved ?? 0; state = l; subs.forEach((f) => f()) }
+}
 
 export const get = () => state
 export const isReady = () => ready

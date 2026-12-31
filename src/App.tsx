@@ -45,12 +45,22 @@ export function App() {
     return () => clearTimeout(t)
   }, [sewn])
 
+  // 홈 화면 바로가기와 다른 앱의 '공유하기'에서 들어온 경우
+  useEffect(() => {
+    if (!ready || !location.search) return
+    const q = new URLSearchParams(location.search), go = q.get('go')
+    const text = [q.get('title'), q.get('text'), q.get('url')].filter(Boolean).join(' ').slice(0, 500)
+    try { history.replaceState(history.state, '', location.pathname) } catch { /* 무시 */ }
+    if (text) nav.go({ v: 'catch', text })
+    else if (go && ['catch', 'already', 'stuck', 'crisis'].includes(go)) nav.go({ v: go })
+  }, [ready])
+
   if (!ready || !peekToday(s, now)) return <div className="blank" />
   const v = nav.top
   const p = { s, night, nav }
   const page = () => {
     switch (v.v) {
-      case 'catch': return <Catch {...p} />
+      case 'catch': return <Catch {...p} text={v.text} />
       case 'already': return <Already {...p} onSewn={onSewn} />
       case 'stuck': return <Stuck {...p} />
       case 'wakeflow': return <WakeFlow {...p} now={now} onSewn={onSewn} />

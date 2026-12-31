@@ -136,6 +136,8 @@ export interface Settings {
 export interface Safety { signs: string; calm: string; people: string; reason: string }
 
 export interface State {
+  /** 마지막으로 저장한 때. 사본이 여럿일 때 최신을 고른다 */
+  saved?: number
   v: 1
   created: number
   days: Record<string, Day>

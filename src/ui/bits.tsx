@@ -12,7 +12,9 @@ export function dyeVars(dye: Dye, night: boolean): React.CSSProperties {
   if (dye === 'mosi') bg = night ? '#3a4058' : '#e6e6da'
   else if (night) bg = mix(bg, '#0c1020', dye === 'chija' ? 0.52 : 0.34)
   const ink = contrast(bg, CREAM) >= 4.5 ? CREAM : INK
-  return { '--dye': bg, '--on': ink, '--dye-deep': mix(bg, '#0c0f18', 0.24), '--dye-soft': mix(bg, ink, 0.14) } as React.CSSProperties
+  // 보조 단추는 바탕보다 밝게. 글자가 흐려지는 색에서는 반대로 깊게 간다.
+  const lift = mix(bg, ink, 0.14), soft = contrast(lift, ink) >= 4.6 ? lift : mix(bg, ink === CREAM ? '#0c0f18' : '#ffffff', 0.18)
+  return { '--dye': bg, '--on': ink, '--dye-deep': mix(bg, '#0c0f18', 0.24), '--dye-soft': soft } as React.CSSProperties
 }
 
 const I: Record<string, ReactNode> = {

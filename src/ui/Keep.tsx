@@ -20,8 +20,8 @@ type Rec = { lang: string; interimResults: boolean; continuous: boolean; start()
 const Speech = (window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }).SpeechRecognition ?? (window as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition
 
 /** 꺼내기. 분류도 날짜도 묻지 않는다. 아는 만큼 알아듣고 제자리에 둔다. */
-export function Catch({ s, night, nav }: { s: State; night: boolean; nav: Nav }) {
-  const [t, setT] = useState('')
+export function Catch({ s, night, nav, text = '' }: { s: State; night: boolean; nav: Nav; text?: string }) {
+  const [t, setT] = useState(text)
   const [got, setGot] = useState<Caught[]>([])
   const [hear, setHear] = useState(false)
   const rec = useRef<Rec | null>(null)

@@ -209,3 +209,15 @@ describe('그 밖', () => {
   })
   it('시간을 뭉뚱그려 말한다', () => { expect(clock(new Date(2027, 0, 1, 12, 0))).toBe('낮 12시'); expect(clock(new Date(2027, 0, 1, 0, 5))).toBe('새벽 12시 5분'); expect(span(95 * 60000)).toBe('1시간 반'); expect(span(61 * 60000)).toBe('1시간') })
 })
+
+describe('물감과 글자', () => {
+  it('어느 물감이든, 낮이든 밤이든 단추 글자가 또렷하다', async () => {
+    const { dyeVars } = await import('../src/ui/bits')
+    const { DYES, contrast } = await import('../src/engine/dyes')
+    for (const d of Object.keys(DYES) as (keyof typeof DYES)[]) for (const n of [false, true]) {
+      const v = dyeVars(d, n) as Record<string, string>
+      expect(contrast(v['--dye'], v['--on']), `${d} ${n} 바탕`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(v['--dye-soft'], v['--on']), `${d} ${n} 보조`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+})

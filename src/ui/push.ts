@@ -1,3 +1,4 @@
+import { idbSet } from '../engine/persist'
 import { get } from '../engine/store'
 import { occurrence } from '../engine/suggest'
 import { MIN } from '../engine/time'
@@ -8,7 +9,7 @@ import { MIN } from '../engine/time'
  */
 let server: { key: string } | null = null
 export async function probe() {
-  if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return
+  if (__SINGLE__ || self !== top || !('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return
   try {
     const r = await fetch('./api/push/key', { cache: 'no-store' })
     if (r.ok && /json/.test(r.headers.get('content-type') ?? '')) server = await r.json()
@@ -29,22 +30,30 @@ export async function togglePush(on: boolean): Promise<boolean> {
 }
 const post = (b: unknown): RequestInit => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })
 
-/** 앞으로 울릴 때를 모은다. 다음 이틀치만 보내고 앱을 열 때마다 새로 맞춘다. */
-export function times(now: number): number[] {
-  const s = get(), out: number[] = []
-  for (const k of s.knots) for (const d of [0, 86400000]) {
-    const o = occurrence(k, now + d, s.set.dayStart)
+export interface Bell { t: number; id: string; title: string; body: string }
+const DAYS = 14
+/** 앞으로 울릴 때를 모은다. 앱을 열 때마다 새로 맞추고, 두 주 동안 들르지 않으면 조용해진다. */
+export function bells(now: number): Bell[] {
+  const s = get(), out = new Map<string, Bell>()
+  for (const k of s.knots) for (let d = 0; d < (k.daily ? DAYS : 1); d++) {
+    const o = occurrence(k, now + d * 86400000, s.set.dayStart)
     if (!o) continue
-    for (const t of k.kind === 'appt' ? [o.ready, o.leave] : [o.at]) if (t > now) out.push(Math.round(t / MIN) * MIN)
+    const add = (t: number, body: string) => { t = Math.round(t / MIN) * MIN; if (t > now && t < now + DAYS * 86400000) out.set(k.id + t, { t, id: k.id, title: k.title, body }) }
+    if (k.kind === 'appt') { add(o.ready, '이제 준비를 시작하면 돼요'); add(o.leave, '문을 나설 때예요') }
+    else add(o.at, '지금이에요')
   }
-  return [...new Set(out)].sort((a, b) => a - b).slice(0, 40)
+  return [...out.values()].sort((a, b) => a.t - b.t).slice(0, 90)
 }
 const u8 = (b: string) => Uint8Array.from(atob(b.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
 export async function sync(force = false) {
   if (!server || (!force && !get().set.push)) return
+  const list = bells(Date.now())
+  await idbSet('bells', list) // 무슨 일인지는 여기, 기기 안에만
   const reg = await navigator.serviceWorker.ready
-  const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(server.key) }))
-  await fetch('./api/push/on', post({ sub: sub.toJSON(), times: times(Date.now()) }))
+  const opt = { userVisibleOnly: true, applicationServerKey: u8(server.key) }
+  let sub = await reg.pushManager.getSubscription()
+  if (!sub) sub = await reg.pushManager.subscribe(opt).catch(async (e) => { const old = await reg.pushManager.getSubscription(); if (!old) throw e; await old.unsubscribe(); return reg.pushManager.subscribe(opt) })
+  await fetch('./api/push/on', post({ sub: sub.toJSON(), times: [...new Set(list.map((b) => b.t))] }))
 }
 
 let last = Date.now()
