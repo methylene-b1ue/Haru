@@ -4,7 +4,7 @@ import * as A from '../../shared/act.ts';
 import { known, toSteps } from '../../shared/breakdown.ts';
 import { isCrisis, makeTask, needsTravel, type Item } from '../../shared/capture.ts';
 import { add, clock, when } from '../../shared/time.ts';
-import { act, api, ApiError, get, hasServer, join, now, sync, useSnap } from '../store.ts';
+import { act, api, ApiError, get, hasServer, join, now, setX, sync, toast, useSnap } from '../store.ts';
 import { canDictate, cut, deep, dictate, mind, quick, research, shrinkImage, type Answer, type Img } from '../brain.ts';
 import { draft } from '../persist.ts';
 import { Btn, closeSheet, Icon, openSheet, Sheet, swapSheet } from '../ui.tsx';
@@ -188,6 +188,22 @@ function OutCard({ o, again, drop }: { o: Out; again: () => void; drop: () => vo
   }
   if (o.k === 'memo') return <div className="out"><h3>{o.text}</h3><p>기억해뒀어요. 챙김에서 찾을 수 있어요.</p></div>;
   if (o.k === 'park') return <div className="out"><h3>{o.text}</h3><p>하루만 맡아둘게요. 내일 이맘때 아직 원하는지 물어볼게요.</p></div>;
+  if (o.k === 'feel' && /배고/.test(o.text))
+    return (
+      <div className="out">
+        <h3>먹는 게 먼저예요</h3>
+        <p>바나나 하나, 편의점 김밥 한 줄도 한 끼예요. 고르기 어려우면 어제 먹은 걸로 해요.</p>
+        <div className="row"><Btn onClick={() => (act(A.care(s, t, '끼니 챙기기', 'meal')), toast('잘했어요. 오늘 그림에 남겼어요'), closeSheet())}>먹었어요</Btn></div>
+      </div>
+    );
+  if (o.k === 'feel' && /졸리|졸려|피곤|아프|아파/.test(o.text))
+    return (
+      <div className="out">
+        <h3>{/아프|아파/.test(o.text) ? '몸이 먼저예요' : '쉬는 것도 오늘 일이에요'}</h3>
+        <p>오늘 담을 양을 줄이고 잠깐 눈을 감아도 괜찮아요.</p>
+        <div className="row"><Btn onClick={() => (act(A.rest(s, t)), setX({ restUntil: add(t, 20) }), closeSheet())}>20분 쉴래요</Btn><Btn look="text" onClick={() => (pickSky('rain'), closeSheet())}>오늘은 비로 할게요</Btn></div>
+      </div>
+    );
   if (o.k === 'feel')
     return (
       <div className="out">
@@ -276,7 +292,7 @@ function Travel({ t }: { t: Task }) {
 }
 export const repSay = (t: Task): string => {
   const d = t.rep?.days;
-  const day = t.rep?.dom ? `매월 ${t.rep.dom}일` : !d?.length || d.length === 7 ? '매일' : d.length === 5 && !d.includes(0) && !d.includes(6) ? '평일마다' : d.length === 2 && d.includes(0) && d.includes(6) ? '주말마다' : `매주 ${d.map((x) => '일월화수목금토'[x]).join('·')}${d.length === 1 ? '요일' : ''}`;
+  const day = t.rep?.dom ? `매월 ${t.rep.dom}일` : !d?.length || d.length === 7 ? '매일' : d.length === 5 && !d.includes(0) && !d.includes(6) ? '평일마다' : d.length === 2 && d.includes(0) && d.includes(6) ? '주말마다' : `${t.rep?.every === 2 ? '격주' : t.rep?.every ? `${t.rep.every}주마다` : '매주'} ${d.map((x) => '일월화수목금토'[x]).join('·')}${d.length === 1 ? '요일' : ''}`;
   return day + (t.slot ? ` ${clock(`2000-01-01T${String(Math.floor(t.slot.m / 60)).padStart(2, '0')}:${String(t.slot.m % 60).padStart(2, '0')}`)}` : '');
 };
 

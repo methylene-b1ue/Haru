@@ -25,14 +25,18 @@ const KNUM: Record<string, number> = { 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5
 const KDAYS: Record<string, number> = { 하루: 1, 이틀: 2, 사흘: 3, 나흘: 4, 닷새: 5, 일주일: 7, 열흘: 10, 보름: 15 };
 const PART: [RegExp, number][] = [
   [/퇴근\s*(?:하고|후|길에?)/, 19 * 60],
+  [/점심\s*먹고(?:\s*나서)?/, 13 * 60],
+  [/저녁\s*먹고(?:\s*나서)?/, 20 * 60],
+  [/아침\s*먹고(?:\s*나서)?/, 9 * 60],
+  [/(?:자기|잠들기)\s*전에?/, 22 * 60 + 30],
   [/점심(?:때|시간|에)/, 12 * 60 + 30],
   [/새벽에?/, 6 * 60],
-  [/아침에?(?=\s|$)/, 8 * 60],
-  [/오전에?(?=\s|$|중)/, 10 * 60],
+  [/아침에?(?=\s|$|까지)/, 8 * 60],
+  [/오전에?(?=\s|$|중|까지)/, 10 * 60],
   [/낮에/, 13 * 60],
-  [/오후에?(?=\s|$)/, 14 * 60],
-  [/저녁에?(?=\s|$)/, 19 * 60],
-  [/밤에?(?=\s|$)/, 21 * 60],
+  [/오후에?(?=\s|$|까지)/, 14 * 60],
+  [/저녁에?(?=\s|$|까지)/, 19 * 60],
+  [/밤에?(?=\s|$|까지)/, 21 * 60],
 ];
 
 class Cutter {
@@ -54,6 +58,7 @@ function hour24(h: number, mark: string | undefined, ctx: string): number {
   if (mark === '밤') return h === 12 ? 24 : h < 5 ? h + 24 : h + 12;
   if (mark) return h === 12 ? 12 : h + 12;
   if (/일어나|기상|깨/.test(ctx)) return h;
+  if (/(?:자기|잠|취침|눕기)\s*$/.test(ctx) && h >= 8) return h + 12;
   return h >= 1 && h <= 7 ? h + 12 : h;
 }
 
@@ -74,13 +79,23 @@ export function parse(input: string, now: LT): Parsed {
   let mins: number | undefined;
   let min: number | undefined;
   let until = false;
+  /** '오후까지'처럼 시각 없이 때만 말한 마감이 끝나는 분 */
+  let late: number | undefined;
   let plus: number | undefined;
   let m: RegExpExecArray | null;
 
   // ── 반복
-  if ((m = c.take(/매\s*(?:월|달)\s*(\d{1,2})\s*일(?:마다|에)?/))) rep = { dom: +m[1] };
+  const week = (x: string) => [...new Set([...x.replace(/요일|욜/g, '')].map((y) => WD.indexOf(y)).filter((y) => y >= 0))].sort();
+  c.s = c.s.replace(/(?<=\s)(?:오늘|내일|모레|[월화수목금토일]요일|\d{1,2}일)(?:은|는|이)?\s*말고\s/g, '');
+  if ((m = c.take(/(?:격주|(\d|두)\s*주(?:일)?(?:에\s*한\s*번|마다))(?:로|에|마다)?\s*([월화수목금토일](?:요일|욜))?(?:마다|에)?/))) {
+    const d = m[2] ? WD.indexOf(m[2][0]) : dow(today);
+    rep = { days: [d], every: m[1] && m[1] !== '두' ? +m[1] : 2, from: addDays(today, (d - dow(today) + 7) % 7) };
+  } else if ((m = c.take(/(?<=\s)(새벽|아침|점심|저녁|밤)마다/))) {
+    rep = {};
+    mins = { 새벽: 360, 아침: 480, 점심: 750, 저녁: 1140, 밤: 1260 }[m[1]];
+  } else if ((m = c.take(/매\s*(?:월|달)\s*(\d{1,2})\s*일(?:마다|에)?/))) rep = { dom: +m[1] };
   else if ((m = c.take(/매주\s*([월화수목금토일](?:요일|욜)?(?:\s*[,·\/\s]?\s*[월화수목금토일](?:요일|욜)?(?=[\s,·\/월화수목금토일]|마다|에))*)(?:마다|에)?/)) || (m = c.take(/(?<=\s)([월화수목금토일]{2,6}|[월화수목금토일]요일)\s*마다/)))
-    rep = { days: [...new Set([...m[1].replace(/요일|욜/g, '')].map((x) => WD.indexOf(x)).filter((x) => x >= 0))].sort() };
+    rep = { days: week(m[1]) };
   else if (c.take(/평일(?:마다|에는|에)?/)) rep = { days: [1, 2, 3, 4, 5] };
   else if (c.take(/주말마다/)) rep = { days: [0, 6] };
   else if (c.take(/매일(?:마다)?|날마다/)) rep = {};
@@ -108,8 +123,11 @@ export function parse(input: string, now: LT): Parsed {
       day = ymd(yy, mm, Math.min(+today.slice(8), lastDom(yy, mm)));
     }
   } else if ((m = c.take(/(하루|이틀|사흘|나흘|닷새|일주일|열흘|보름)\s*(?:뒤|후)에?/))) day = addDays(today, KDAYS[m[1]]);
-  else if ((m = c.take(/(일주일|하루|이틀|사흘|열흘|(\d+)\s*일)\s*(?:안에|내로|이내에?|내에)/))) {
-    day = addDays(today, m[2] ? +m[2] : KDAYS[m[1]]);
+  else if ((m = c.take(/(일주일|하루|이틀|사흘|열흘|(\d+|한|두|세)\s*(일|주일?))\s*(?:안에|안으로|내로|이내에?|내에)/))) {
+    day = addDays(today, m[2] ? (KNUM[m[2]] ?? +m[2]) * (m[3] === '일' ? 1 : 7) : KDAYS[m[1]]);
+    until = true;
+  } else if ((m = c.take(/(?<=\s)d\s*-\s*(\d{1,3}|day)(?=\s)/i))) {
+    day = addDays(today, +m[1] || 0);
     until = true;
   }
 
@@ -131,9 +149,9 @@ export function parse(input: string, now: LT): Parsed {
     } else if (c.take(/글피/)) day = addDays(today, 3);
     else if (c.take(/내일\s*모레|모레|낼모레/)) day = addDays(today, 2);
     else if (c.take(/내일|낼(?=\s|까지)/)) day = addDays(today, 1);
-    else if (c.take(/오늘\s*밤/)) [day, mins] = [today, 21 * 60];
+    else if (c.take(/오늘\s*밤(?!\s*(?:\d|열|아홉|여덟|한\s*시|두\s*시))/)) [day, mins, late] = [today, 21 * 60, 1439];
     else if (c.take(/오늘(?:\s*(?:중|안)(?:에|으로)?)?|이따가?(?=\s)/)) day = today;
-    else if ((m = c.take(/(다다음|다음|담|차|이번|금)?\s*주\s*([월화수목금토일])(?:요일|욜)?(?=\s|까지|에|날|$|\u0001)/)) || (m = c.take(/(?<=[\s\u0001])(다다음|다음|담|이번)?\s*([월화수목금토일])(?:요일|욜)(?:날)?/))) {
+    else if ((m = c.take(/(다다음|다음|담|차|이번|금)?\s*주\s*([월화수목금토일])(?:요일|욜)?(?=\s|까지|에|날|$|\u0001)/)) || (m = c.take(/(?<=[\s\u0001])(?:돌아오는\s*|오는\s*)?(다다음|다음|담|이번)?\s*([월화수목금토일])(?:요일|욜)(?:날)?/))) {
       const wd = WD.indexOf(m[2]);
       const mon = addDays(today, -((dow(today) + 6) % 7));
       const wk = m[1] === '다다음' ? 2 : m[1] && /다음|담|차/.test(m[1]) ? 1 : 0;
@@ -159,6 +177,14 @@ export function parse(input: string, now: LT): Parsed {
   c.take(/\(\s*[월화수목금토일]\s*\)/);
 
   // ── 시각
+  const M = '(새벽|아침|오전|낮|오후|저녁|밤)?\\s*';
+  if ((m = c.take(new RegExp(`${M}(?<!\\d)(\\d{1,2})(?::(\\d{2})|\\s*시\\s*(반)?)?\\s*(?:~|-|–|에서|부터)\\s*${M}(\\d{1,2})(?::(\\d{2})|\\s*시\\s*(반)?)(?!간)(?:\\s*까지)?`))) && +m[2] <= 24 && +m[6] <= 24) {
+    const a = (m[3] && !m[1] ? +m[2] : hour24(+m[2], m[1] ?? (+m[6] === 12 ? '오전' : undefined), input)) * 60 + (m[4] ? 30 : +(m[3] ?? 0));
+    let b = +m[6] * 60 + (m[8] ? 30 : +(m[7] ?? 0));
+    while (b <= a) b += 720;
+    mins = a;
+    if (b - a <= 600) min ??= b - a;
+  } else
   if ((m = c.take(/(새벽|아침|오전|낮|오후|저녁|밤)?\s*(?<!\d)(\d{1,2})\s*:\s*(\d{2})(?!\d)/)) && +m[2] <= 24) mins = (m[1] ? hour24(+m[2], m[1], input) : +m[2]) * 60 + +m[3];
   else if ((m = c.take(/(새벽|아침|오전|낮|오후|저녁|밤)?\s*(?<!\d)(\d{1,2})\s*시(?!간)\s*(?:(\d{1,2})\s*분|(반))?/)) && +m[2] <= 24)
     mins = hour24(+m[2], m[1], input) * 60 + (m[4] ? 30 : +(m[3] ?? 0));
@@ -171,6 +197,7 @@ export function parse(input: string, now: LT): Parsed {
     for (const [re, v] of PART)
       if (c.take(new RegExp('(?<=[\\s\\u0001])' + re.source))) {
         mins = v;
+        late = v <= 540 ? 540 : v <= 600 ? 720 : v < 900 ? 1080 : v < 1200 ? 1260 : 1439;
         soft = true;
         break;
       }
@@ -180,6 +207,7 @@ export function parse(input: string, now: LT): Parsed {
   if (c.take(/(?<=\u0001)[\s\u0001]*(?:까지|전까지|마감|이전에?|안에|내로)(?:는|로)?/) || c.take(/\s마감(?=\s)/)) until = true;
   c.take(/(?<=\u0001)\s*(?:에는|에|부터|날|쯤|경)(?=\s)/);
 
+  if (c.take(/\(?\s*(?:급함|급해요?|급하게|긴급|asap)\s*\)?(?=\s)/i)) day ??= today;
   const title = tidy(c.s.replace(/\u0001/g, ' '));
   const out: Parsed = { title: title || input.trim() };
   if (min) out.min = Math.min(min, 600);
@@ -196,13 +224,14 @@ export function parse(input: string, now: LT): Parsed {
   }
   if (day === undefined && mins !== undefined) {
     day = today;
-    if (at(day, mins) <= now && !until) {
+    if (at(day, mins) <= now && !until && soft && at(day, mins + 240) > now) mins = undefined;
+    else if (at(day, mins) <= now && !until) {
       // "3시 치과"를 오후 4시에 적었다면 내일
       day = addDays(today, 1);
     } else if (until && at(day, mins) <= now) day = addDays(today, 1);
   }
   if (day === undefined) return out;
-  if (until) out.due = at(day, mins ?? 1439);
+  if (until) out.due = at(day, late ?? mins ?? 1439);
   else if (mins !== undefined && !soft) out.at = at(day, mins);
   else {
     out.on = day;
@@ -234,7 +263,9 @@ export function toNoun(stem: string): string {
 
 export function tidy(s: string): string {
   let t = s.replace(/\s+/g, ' ').trim();
-  t = t.replace(/^(?:[-*•·]|\d+[.)])\s*/, '').replace(/^(?:아|음|어|그|참|맞다|그리고|또|나|나는|저는|일단|혹시)\s+/g, '');
+  t = t.replace(/^(?:[-*•·]|\d+[.)])\s*/, '').replace(/^(?:(?:아|음|어|그|참|맞다|그리고|또|나|나는|저는|일단|혹시)[,\s]+)+/, '');
+  // 밀렸다는 말은 이름에 남기지 않는다
+  t = t.replace(/^(?:(?:지난\s*(?:주|달|번)|어제|그저께)에?\s*)?(?:못\s*한|못\s*했던|밀린|미룬|미뤄둔)\s+(?=\S)/, '');
   t = t.replace(/\s*(?:꼭|좀|제발|얼른|빨리)\s+/g, ' ');
   t = t.replace(/\s*(?:알려\s*줘|알림\s*(?:줘|해줘)|리마인드(?:해\s*줘)?|잊지\s*말(?:고|기|아줘)|챙겨\s*줘|기억해\s*줘|말해\s*줘)[.!~\s]*$/, '');
   t = t.replace(/[.!~,\s]+$/, '');

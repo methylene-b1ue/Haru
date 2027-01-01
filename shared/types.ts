@@ -27,6 +27,9 @@ export interface Repeat {
   days?: number[];
   /** 매월 n일 */
   dom?: number;
+  /** n주에 한 번. from이 든 주부터 센다 */
+  every?: number;
+  from?: Day;
 }
 
 export interface Source {

@@ -1,5 +1,5 @@
 import type { Block, DayLog, LT, Plan, Size, Sky, State, Task } from './types.ts';
-import { add, at, dayDiff, dayOf, diff, dow, lifeDay, sleepMin, toMin } from './time.ts';
+import { add, addDays, at, dayDiff, dayOf, diff, dow, lifeDay, sleepMin, toMin } from './time.ts';
 import { factor, real, startCurve } from './calibrate.ts';
 
 /** 마음 날씨 → 빈 시간 중 담을 비율, 담을 개수, 크기 */
@@ -20,6 +20,10 @@ export function repeatsOn(t: Task, date: string): boolean {
   if (t.rep.dom) {
     const last = new Date(Date.UTC(+date.slice(0, 4), +date.slice(5, 7), 0)).getUTCDate();
     return +date.slice(8) === Math.min(t.rep.dom, last);
+  }
+  if (t.rep.every && t.rep.from) {
+    const mon = (d: string) => addDays(d, -((dow(d) + 6) % 7));
+    if ((((dayDiff(mon(t.rep.from), mon(date)) / 7) % t.rep.every) + t.rep.every) % t.rep.every) return false;
   }
   return !t.rep.days?.length || t.rep.days.includes(dow(date));
 }
