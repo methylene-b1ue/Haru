@@ -1,5 +1,5 @@
 import type { Task } from './types.ts';
-import { josa, nextMove } from './breakdown.ts';
+import { nextMove } from './breakdown.ts';
 
 /** 막혔을 때: 이유마다 다른, 근거 있는 한 수 */
 export type Why = 'big' | 'where' | 'fear' | 'tired' | 'perfect' | 'away';
@@ -31,7 +31,7 @@ export const THOUGHTS: { t: string; back: string }[] = [
 
 export function ifThen(t: Task): { cue: string; line: string }[] {
   const mv = nextMove(t, 'tiny');
-  return ['물 한 잔 마시고 나면', '이 노래가 끝나면', '자리에 앉으면'].map((cue) => ({ cue, line: `${cue}, ${josa(mv.t.replace(/기$/, ''), '', '')}는다`.replace(/(.)는다$/, (_, c) => present(c)) }));
+  return ['물 한 잔 마시고 나면', '이 노래가 끝나면', '자리에 앉으면'].map((cue) => ({ cue, line: `${cue}, ${mv.t.replace(/(.)기$/, (_, c) => present(c))}` }));
 }
 const present = (c: string): string => {
   const code = c.charCodeAt(0) - 0xac00;

@@ -105,8 +105,8 @@ export function tick(s: State, sent: Sent[], now: LT): Nudge[] {
   const f = s.live.focus;
   if (f) {
     const gone90 = diff(f.start, now);
-    if (near(add(f.start, f.plan), 20) && !has(`fo:${f.start}:end`))
-      out.push({ key: `fo:${f.start}:end`, type: 'focus', id: f.id, title: '해가 다 넘어갔어요', body: `${q(f.title)} ${span(f.plan)} 지났어요. 여기까지만 해도 충분해요.`, acts: [{ a: 'done', t: '끝났어요' }, { a: 'more10', t: '10분 더' }], go: '#focus' });
+    if (near(add(f.start, f.plan), 20) && !has(`fo:${f.start}:end:${f.plan}`))
+      out.push({ key: `fo:${f.start}:end:${f.plan}`, type: 'focus', id: f.id, title: '해가 다 넘어갔어요', body: `${q(f.title)} ${span(f.plan)} 지났어요. 여기까지만 해도 충분해요.`, acts: [{ a: 'done', t: '끝났어요' }, { a: 'more10', t: '10분 더' }], go: '#focus' });
     const n = Math.floor(gone90 / 90);
     if (n >= 1 && n <= 4 && gone90 % 90 < 20 && !has(`fo:${f.start}:b${n}`))
       out.push({ key: `fo:${f.start}:b${n}`, type: 'focus', id: f.id, title: `${span(n * 90)}째 집중하고 있어요`, body: '물 한 모금, 화장실, 어깨 한 번. 흐름은 제가 잡고 있을게요.', acts: [{ a: 'ok', t: '마셨어요' }], go: '#focus' });

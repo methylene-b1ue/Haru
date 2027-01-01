@@ -85,6 +85,9 @@ describe('공지문에서 기간 찾기', () => {
     expect(r.map((x) => x.end)).toContain('2027-01-14T18:00');
     expect(r).toHaveLength(2);
   });
+  it('끝이 잘린 기간은 마감으로 읽지 않는다', () => {
+    expect(extractSpans('소속지역 변경 공지(신청: 2027. 1. 1.~1.', now)).toEqual([]);
+  });
   it('같은 달 줄임 표기와 지난 기간', () => {
     expect(extractSpans('접수 1월 11일~15일', now)[0]).toMatchObject({ start: '2027-01-11T00:00', end: '2027-01-15T23:59' });
     expect(extractSpans('신청기간 2026.10.1 ~ 2026.10.8', now)).toEqual([]);

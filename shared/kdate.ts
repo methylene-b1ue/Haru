@@ -306,7 +306,7 @@ export function extractSpans(text: string, now: LT): Span[] {
     const a = readDate(m.slice(0, 9), today);
     if (!a) continue;
     const b = m[17] ? { d: a.d.slice(0, 8) + m[17].padStart(2, '0'), t: undefined } : readDate([undefined, ...m.slice(9, 17)], today, a.d);
-    if (!b || b.d < a.d || !/^\d{4}-\d\d-\d\d$/.test(b.d) || +b.d.slice(8) > 31) continue;
+    if (!b || b.d < a.d || (m[17] && b.d === a.d) || !/^\d{4}-\d\d-\d\d$/.test(b.d) || +b.d.slice(8) > 31) continue;
     used.push([m.index, m.index + m[0].length]);
     out.push({ start: at(a.d, a.t ?? 0), end: at(b.d, b.t ?? 1439), quote: quote(m.index, m.index + m[0].length), score: 3 + score(m.index, m.index + m[0].length) });
   }
@@ -315,6 +315,7 @@ export function extractSpans(text: string, now: LT): Span[] {
     if (used.some(([a, b]) => i < b && j > a)) continue;
     const a = readDate([m[0], ...m.slice(2, 10)], today);
     if (!a) continue;
+    if (/^\s*(?:부터)?\s*~/.test(s.slice(j, j + 6))) continue; // 끝이 잘린 기간: 시작일을 마감으로 읽지 않는다
     const mark = m[1] || m[10];
     const p = score(i, j) + (mark ? 4 : 0);
     if (!mark && p < 4) continue;
