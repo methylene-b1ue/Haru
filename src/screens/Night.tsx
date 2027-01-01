@@ -6,7 +6,7 @@ import { isCrisis } from '../../shared/capture.ts';
 import { addDays, at, clock, dayOf, lifeDay } from '../../shared/time.ts';
 import { score, skyOf } from '../../shared/plan.ts';
 import { repeatsOn } from '../../shared/plan.ts';
-import { act, get, go, now as nowOf, useSnap } from '../store.ts';
+import { act, get, go, now as nowOf, setX, useSnap } from '../store.ts';
 import { quick } from '../brain.ts';
 import { Btn, openSheet } from '../ui.tsx';
 import { tally } from './Album.tsx';
@@ -44,7 +44,8 @@ export function Night({ step, setStep }: { step: number; setStep: (n: number) =>
   const close = (id?: string) => {
     const t = id ? get().s.tasks.find((x) => x.id === id) : undefined;
     if (t) act(A.edit(t, { slot: t.rep ? t.slot : { d: tm, m: Math.min(1380, s.me.wake + 90) }, notBefore: undefined }));
-    go((q, n) => A.touch(A.dayLog(q, lifeDay(n, q.me)), { closed: n, line: line.trim() || undefined }));
+    setX({ done: undefined, restUntil: undefined });
+    go((q, n) => [...(q.live.focus ? [A.dropFocus(q)] : []), A.touch(A.dayLog(q, lifeDay(n, q.me)), { closed: n, line: line.trim() || undefined })]);
     location.hash = '#now';
   };
   return (

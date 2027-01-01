@@ -58,7 +58,11 @@ export function act(es: Entity | Entity[], msg?: string): void {
   const s = A.apply(before, list);
   set({ s });
   save(s, list);
-  if (msg) toast(msg, () => act(A.undo(before, list)));
+  if (msg)
+    toast(msg, () => {
+      setX({ done: undefined });
+      act(A.undo(before, list));
+    });
 }
 const byId = (s: State) => new Map(A.entities(s).map((e) => [e.id, e]));
 function save(s: State, list: Entity[]) {
@@ -100,6 +104,7 @@ export async function hello(): Promise<void> {
   if (__DEMO__) return;
   try {
     const h = await api<{ haru?: number; ai: boolean; vapid: string; invite: boolean }>('/api/hello', undefined, 'GET', 5000);
+    if (h.haru) putKv('hello', { ai: h.ai, vapid: h.vapid, invite: h.invite });
     if (h.haru) set({ ai: h.ai, vapid: h.vapid, invite: h.invite, link: token ? (snap.link === 'lost' ? 'lost' : 'on') : 'none' });
   } catch {
     set({ link: token ? 'off' : 'none' });
@@ -186,6 +191,8 @@ function daily() {
   const n = now();
   const d = lifeDay(n, snap.s.me);
   if (d === day || !snap.s.me.onboarded) return;
+  // 자고 나면 어제 넘긴 것도, 방금 끝낸 것도 새로 시작한다
+  if (day) setX({ skip: [], done: undefined, restUntil: undefined });
   day = d;
   act(housekeeping(snap.s, n));
 }
@@ -202,7 +209,8 @@ export async function boot(): Promise<void> {
   rev = (kv.get('rev') as number) ?? 0;
   synced = (kv.get('synced') as Record<string, number>) ?? {};
   let s = A.apply(A.emptyState(TZ), ents);
-  set({ s, sent: (kv.get('sent') as Sent[]) ?? [], feed: kv.get('feed') as string, link: token ? 'off' : 'none', now: nowIn(s.me.tz) });
+  // 마지막으로 만난 서버를 기억해서, 끊겨 있어도 '서버 없음'으로 보이지 않게 한다
+  set({ ...(kv.get('hello') as object), s, sent: (kv.get('sent') as Sent[]) ?? [], feed: kv.get('feed') as string, link: token ? 'off' : 'none', now: nowIn(s.me.tz) });
   const first = hello().then(sync);
   await Promise.race([first, new Promise((ok) => setTimeout(ok, token ? 1500 : 300))]);
   s = snap.s;
@@ -216,7 +224,7 @@ export async function boot(): Promise<void> {
     daily();
   };
   setInterval(beat, 5000);
-  setInterval(() => document.visibilityState === 'visible' && void sync(), 60_000);
+  setInterval(() => document.visibilityState === 'visible' && void (snap.link === 'off' ? hello().then(sync) : sync()), 60_000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       beat();

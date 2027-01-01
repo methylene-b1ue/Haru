@@ -77,15 +77,15 @@ export async function research(q: string, s: State, now: LT): Promise<Answer> {
     by: 'rules',
   };
 }
-export async function writeFor(kind: string, about: string, s: State, now: LT): Promise<{ text: string; by: 'ai' | 'rules' }> {
+export async function writeFor(kind: string, about: string, s: State, now: LT, easy = false): Promise<{ text: string; by: 'ai' | 'rules' }> {
   const m = await ready();
   if (m)
     try {
-      return { text: await m.draft(DRAFTS.find((d) => d.k === kind)?.t ?? kind, about, s.me, now), by: 'ai' };
+      return { text: await m.draft((DRAFTS.find((d) => d.k === kind)?.t ?? kind) + (kind === 'call' ? '' : easy ? ' (친한 사이, 반말로)' : ' (존댓말로)'), about, s.me, now), by: 'ai' };
     } catch {
       /* 틀로 */
     }
-  return { text: tmpl(kind, about, s.me.name), by: 'rules' };
+  return { text: tmpl(kind, about, s.me.name, easy), by: 'rules' };
 }
 
 /** 사진을 줄여서 보낸다 */

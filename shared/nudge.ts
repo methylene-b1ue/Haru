@@ -224,13 +224,13 @@ export function tick(s: State, sent: Sent[], now: LT): Nudge[] {
 const clockDay = (t: LT) => `${+t.slice(5, 7)}/${+t.slice(8, 10)}`;
 
 /** 오늘 남은 시간 동안 어떻게 말을 걸지 미리 보여준다 (감시가 아니라 약속이 되도록) */
-export function preview(s: State, sent: Sent[], now: LT, step = 10): (Nudge & { at: LT })[] {
+export function preview(s: State, sent: Sent[], now: LT, step = 5): (Nudge & { at: LT })[] {
   const date = lifeDay(now, s.me);
   const end = add(at(date, sleepMin(s.me)), 15);
   const log = [...sent];
   const out: (Nudge & { at: LT })[] = [];
   const st: State = { ...s, days: { ...s.days, [date]: { ...(s.days[date] ?? { k: 'day', id: 'd' + date, u: 0, date, ev: [] }), seen: undefined } } };
-  for (let t = now; t < end; t = add(t, step))
+  for (let t = add(now, (step - (+now.slice(14) % step)) % step); t < end; t = add(t, step))
     for (const n of tick(st, log, t)) {
       log.push({ key: n.key, at: t, type: n.type, id: n.id, level: n.level });
       if (!n.level) out.push({ ...n, at: t });

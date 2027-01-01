@@ -148,7 +148,7 @@ export function parse(input: string, now: LT): Parsed {
       day = addDays(mon, (m[1] === '이번' ? 0 : 7) + 4);
       if (day < today) day = addDays(mon, 6);
       until = true;
-    } else if ((m = c.take(/(?<=[\s\u0001])(\d{1,2})\s*일(?=\s|에|까지|날|$|\u0001)(?!\s*(?:뒤|후|간|동안|전|째|차))/)) && +m[1] >= 1 && +m[1] <= 31) {
+    } else if ((m = c.take(/(?<=[\s\u0001])(?:이번\s*달\s*|이달\s*)?(\d{1,2})\s*일(?=\s|에|까지|날|$|\u0001)(?!\s*(?:뒤|후|간|동안|전|째|차))/)) && +m[1] >= 1 && +m[1] <= 31) {
       let y = +today.slice(0, 4);
       let mo = +today.slice(5, 7);
       if (+m[1] < +today.slice(8)) mo++;

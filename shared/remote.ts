@@ -7,11 +7,12 @@ import { share } from './plan.ts';
 import { factor, real } from './calibrate.ts';
 
 /** 알림 버튼 하나를 상태 변화로 바꾼다. 앱을 열지 않아도 대답이 된다. */
+const CARE: Record<string, string> = { meal: '끼니 챙기기', water: '물 한 컵', move: '자리에서 일어나기', wash: '씻기' };
 export function perform(s: State, a: string, id: string | undefined, now: LT): Entity[] {
   const t = s.tasks.find((x) => x.id === id && !x.del);
   const f = s.live.focus;
   if (a.startsWith('sky:')) return [act.setSky(s, a.slice(4) as Sky, now)];
-  if (a.startsWith('care:')) return [act.care(s, now, a.slice(5), a.slice(5))];
+  if (a.startsWith('care:')) return [act.care(s, now, CARE[a.slice(5)] ?? '몸 챙기기', a.slice(5))];
   switch (a) {
     case 'med': {
       const m = s.me.meds.find((x) => x.id === id);

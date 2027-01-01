@@ -116,10 +116,10 @@ export function sweep(s: State, now: LT): Entity[] {
   return out;
 }
 
-/** 오래 비웠다가 돌아왔을 때: 진짜 마감만 남기고 나머지는 내려놓는다 */
+/** 오래 비웠다가 돌아왔을 때: 진짜 마감만 남기고 나머지는 내려놓는다. 비운 사이 지난 마감도 아직 손쓸 수 있으니 숨기지 않는다 */
 export function comeback(s: State, now: LT): { keep: Task[]; shelve: Task[] } {
   const open = s.tasks.filter((t) => !t.del && t.status === 'open' && !t.rep && !t.at);
-  const keep = open.filter((t) => t.hard && t.due && t.due >= now);
+  const keep = open.filter((t) => t.hard && t.due && t.due >= add(now, -21 * 1440)).sort((a, b) => a.due!.localeCompare(b.due!));
   return { keep, shelve: open.filter((t) => !keep.includes(t)) };
 }
 export const shelve = (ts: Task[], s: State, now: LT): Entity[] =>

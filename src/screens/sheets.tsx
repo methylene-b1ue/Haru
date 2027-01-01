@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { LT, State, Task } from '../../shared/types.ts';
 import * as A from '../../shared/act.ts';
 import { nextMove, shrink, toSteps, uid } from '../../shared/breakdown.ts';
-import { add, at, clock, dayOf, diff, lifeDay, span, when } from '../../shared/time.ts';
+import { add, at, clock, dayOf, diff, hhmm, lifeDay, span, when } from '../../shared/time.ts';
 import { preview } from '../../shared/nudge.ts';
 import { DRAFTS, FEELINGS, THOUGHTS, WHY, ifThen, type Why } from '../../shared/stuck.ts';
 import { act, api, ApiError, get, go, hasServer, join, now as nowOf, pairWith, setX, toast, useSnap } from '../store.ts';
@@ -282,16 +282,18 @@ function DraftSheet({ kind: k0, about: a0 = '', id }: { kind?: string; about?: s
   const [about, setAbout] = useState(a0);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [easy, setEasy] = useState(false);
   const d = DRAFTS.find((x) => x.k === kind);
   const write = async () => {
     setBusy(true);
-    setText((await writeFor(kind, about, s, now)).text);
+    setText((await writeFor(kind, about, s, now, easy)).text);
     setBusy(false);
   };
   return (
     <Sheet title="대신 써드릴게요" foot={text ? <><Btn look="main" onClick={async () => { toast((await copy(text)) ? '복사했어요. 붙여넣기만 하면 돼요' : '길게 눌러 복사해 주세요'); if (id) { const t = s.tasks.find((x) => x.id === id); if (t) act(A.edit(t, { draft: text })); } }}>복사하기</Btn>{'share' in navigator && <Btn onClick={() => void navigator.share({ text }).catch(() => {})}>보내기 창 열기</Btn>}</> : <Btn look="main" disabled={!kind || busy} onClick={() => void write()}>{busy ? '쓰는 중' : '써주세요'}</Btn>}>
       <Chips label="종류" xs={DRAFTS} on={[kind]} pick={(k) => (setKind(k), setText(''))} />
       {d && <label className="lab">{d.ask}<textarea className="field" rows={2} value={about} onChange={(e) => setAbout(e.target.value)} placeholder="짧게만 적어도 돼요" /></label>}
+      {d && kind !== 'call' && <div className="lab-chips"><Chips label="말투" xs={[{ k: 'polite', t: '정중하게' }, { k: 'easy', t: '편한 사이' }]} on={[easy ? 'easy' : 'polite']} pick={(k) => (setEasy(k === 'easy'), setText(''))} /></div>}
       {text && <label className="lab">이대로 보내거나 고쳐 쓰세요<textarea className="field tall" rows={9} value={text} onChange={(e) => setText(e.target.value)} /></label>}
       {!text && <p className="note">보내는 건 언제나 직접 해요. 하루가 대신 보내는 일은 없어요.</p>}
     </Sheet>
@@ -393,7 +395,7 @@ function PreviewSheet() {
   return (
     <Sheet title="오늘 이렇게 말 걸게요">
       <p className="lead">대답이 없으면 더 크게 울리지 않고, 같은 일을 더 작게 물어봐요. 세 번까지만요.</p>
-      {ns.length ? <ul className="talks">{ns.map((n) => <li key={n.key}><time>{clock(n.at)}</time><div><b>{n.title}</b><p>{n.body}</p><p className="acts">{n.acts.map((a) => <span key={a.a}>{a.t}</span>)}</p></div></li>)}</ul> : <p className="note">{s.me.nudges ? '오늘은 더 말 걸 일이 없어요.' : '알림을 쉬는 중이에요.'}</p>}
+      {ns.length ? <ul className="talks">{ns.map((n) => <li key={n.key}><time>{hhmm(n.at)}</time><div><b>{n.title}</b><p>{n.body}</p><p className="acts">{n.acts.map((a) => <span key={a.a}>{a.t}</span>)}</p></div></li>)}</ul> : <p className="note">{s.me.nudges ? '오늘은 더 말 걸 일이 없어요.' : '알림을 쉬는 중이에요.'}</p>}
       {push !== 'on' && <PushBody />}
     </Sheet>
   );

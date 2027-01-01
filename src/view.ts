@@ -65,7 +65,8 @@ export function view(s: State, now: LT, x: Session): View {
   const sleep = at(date, sleepMin(s.me));
   if (log?.closed) return { k: 'closed' };
   if (now >= add(sleep, -60)) return { k: 'night' };
-  if (!log?.sky && x.noSky !== date && open.length) return { k: 'sky' };
+  // 잠들 때가 가까우면 오늘 담을 양을 물을 까닭이 없다
+  if (!log?.sky && x.noSky !== date && open.length && diff(now, sleep) > 150) return { k: 'sky' };
 
   const p = plan(s, now);
   const did = log?.ev.filter((e) => e.type === 'done' || e.type === 'part').length ?? 0;

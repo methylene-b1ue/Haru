@@ -159,7 +159,7 @@ function Comeback({ v }: { v: Extract<View, { k: 'comeback' }> }) {
     <section className="ground">
       <p className="why">{v.away}일 만이네요</p>
       <h1>{v.keep.length ? `지금 꼭 봐야 할 건 ${v.keep.length}개예요` : '급한 건 하나도 없어요'}</h1>
-      {v.keep.length > 0 && <ul className="plain">{v.keep.slice(0, 3).map((t) => <li key={t.id}><b>{when(t.due!, now, false)}까지</b> {t.title}</li>)}</ul>}
+      {v.keep.length > 0 && <ul className="plain">{v.keep.slice(0, 3).map((t) => <li key={t.id}>{t.due! < now ? <>{t.title} <b>마감이 지났어요.</b> <button type="button" className="lnk" onClick={() => openSheet({ k: 'draft', kind: 'extend', about: t.title, id: t.id })}>늦었다고 말할 글 써주기</button></> : <><b>{when(t.due!, now, false)}까지</b> {t.title}</>}</li>)}</ul>}
       {v.shelve.length > 0 && <p className="first">나머지 {v.shelve.length}개는 제가 며칠에 나눠서 다시 꺼낼게요. 밀린 게 아니라 쉬어간 거예요.</p>}
       <div className="gos"><Btn look="main" onClick={done}>좋아요, 하나만 보여줘요</Btn></div>
     </section>

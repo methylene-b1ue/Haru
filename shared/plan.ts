@@ -13,7 +13,7 @@ export const SKY: Record<Sky, { name: string; fill: number; max: number; size: S
 export const skyOf = (d?: DayLog): Sky => d?.sky ?? 'cloud';
 
 /** 한 번에 앉아 있는 상한. 긴 일은 오늘 몫만 꺼낸다 */
-const SIT = 50;
+const SIT = 35;
 
 export function repeatsOn(t: Task, date: string): boolean {
   if (!t.rep) return false;

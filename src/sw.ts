@@ -96,7 +96,7 @@ async function answer(a: string, m: Msg): Promise<void> {
   if (a === 'ok') return;
   const t = await token();
   const done = t
-    ? await fetch('/api/me/act', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + t }, body: JSON.stringify({ a, id: m.id }) }).then((r) => r.ok, () => false)
+    ? await fetch('/api/me/act', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + t }, body: JSON.stringify({ a, id: m.id }) }).then(async (r) => r.ok && ((await r.json()) as { n: number }).n > 0, () => false)
     : false;
   if (done) {
     for (const w of wins) w.postMessage({ sync: 1 });

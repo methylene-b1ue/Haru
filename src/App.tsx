@@ -23,15 +23,16 @@ const useHash = () => useSyncExternalStore((f) => (addEventListener('hashchange'
 const TABS = [['now', '지금'], ['day', '하루'], ['care', '챙김'], ['album', '그림첩']] as const;
 const PAGES: Record<string, () => React.ReactElement> = { day: DayPage, care: CarePage, album: AlbumPage, settings: SettingsPage, why: WhyPage };
 
-function Banner() {
+function Banner({ quiet }: { quiet: boolean }) {
   const [n, set] = useState<Nudge | null>(null);
   useEffect(() => onBanner(set), []);
   useEffect(() => {
     if (!n) return;
-    const id = setTimeout(() => set(null), 45_000);
+    const id = setTimeout(() => set(null), 25_000);
     return () => clearTimeout(id);
   }, [n]);
-  if (!n) return null;
+  // 출발 화면이 이미 보이면 같은 말을 겹치지 않는다
+  if (!n || (quiet && n.type === 'event')) return null;
   return (
     <div className="banner" role="alert">
       <button type="button" className="banner-t" onClick={() => { location.hash = n.go ?? '#now'; set(null); }}><b>{n.title}</b><span>{n.body}</span></button>
@@ -94,7 +95,7 @@ export function App() {
         <main className="front" inert={!!page && matchMedia('(max-width: 899px)').matches}>
           {!on ? <Welcome i={step} go={setStep} /> : night ? <Night step={step} setStep={setStep} /> : focus ? <Focus over={prog.over} left={prog.left} /> : <Now v={v} />}
         </main>
-        {Page && <div className="pane" key={hash}><Page /></div>}
+        {Page && <div className="pane" key={hash}><div className="scroll" tabIndex={-1}><Page /></div></div>}
         {on && (!focus || page) && !night && (
           <nav className="tabs" aria-label="화면">
             {TABS.slice(0, 2).map(([k, t]) => <a key={k} href={'#' + k} aria-current={(hash === k || (k === 'now' && !page)) ? 'page' : undefined}><Icon n={k} />{t}</a>)}
@@ -103,7 +104,7 @@ export function App() {
           </nav>
         )}
       </div>
-      <Banner />
+      <Banner quiet={v.k === 'leave' && !page} />
       <Toasts />
       <Sheets />
     </>

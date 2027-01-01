@@ -38,7 +38,7 @@ export function frameFor(pose: Pose, w: number, h: number): { hz: number; fg: nu
   const wide = w > h * 1.05;
   if (pose === 'focus') return wide ? { hz: 0.5, fg: 0.62 } : { hz: 0.45, fg: 0.57 };
   if (pose === 'low') return wide ? { hz: 0.35, fg: 0.44 } : { hz: 0.29, fg: 0.38 };
-  if (pose === 'show') return wide ? { hz: 0.52, fg: 0.65 } : { hz: 0.42, fg: 0.56 };
+  if (pose === 'show') return wide ? { hz: 0.48, fg: 0.6 } : { hz: 0.42, fg: 0.56 };
   return wide ? { hz: 0.46, fg: 0.58 } : h < 640 ? { hz: 0.3, fg: 0.4 } : { hz: 0.375, fg: 0.485 };
 }
 
