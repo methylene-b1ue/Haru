@@ -1,12 +1,12 @@
 @font-face { font-family: Hahmlet; font-weight: 500; font-display: swap; src: url(./fonts/hah500.woff2) format('woff2'); }
-@font-face { font-family: 'Plex KR'; font-weight: 400; font-display: swap; src: url(./fonts/plex400.woff2) format('woff2'); }
-@font-face { font-family: 'Plex KR'; font-weight: 600; font-display: swap; src: url(./fonts/plex600.woff2) format('woff2'); }
+@font-face { font-family: 'Haru Sans'; font-weight: 400; font-display: swap; src: url(./fonts/sans400.woff2) format('woff2'); }
+@font-face { font-family: 'Haru Sans'; font-weight: 600; font-display: swap; src: url(./fonts/sans600.woff2) format('woff2'); }
 
 :root {
   color-scheme: light;
   --paper: #eef0e8; --ink: #1a1c1b; --quiet: #555b55; --line: #c6cabd; --raise: #f8f9f4;
   --serif: Hahmlet, 'Nanum Myeongjo', serif;
-  --sans: 'Plex KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --sans: 'Haru Sans', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --t: env(safe-area-inset-top, 0px); --b: env(safe-area-inset-bottom, 0px);
   --gut: 22px;
   /* 모시 결 */
