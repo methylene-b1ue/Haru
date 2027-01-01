@@ -16,17 +16,44 @@ const dir = mkdtempSync(join(tmpdir(), 'haru-'));
 const PORT = 8790;
 const U = `http://localhost:${PORT}/`;
 const board = readFileSync(new URL('./fixtures/board.html', import.meta.url), 'utf8');
-const fix = http.createServer((q, r) => {
+// 가짜 AI: 서버가 진짜로 보내는 요청을 받아 정해진 답을 흘려보낸다
+const step = (t, min) => ({ t, min });
+const think = (b) => {
+  const q = b.messages[0].content.at(-1).text;
+  if (q.includes('알아봐 달라고')) return { answer: '2차 신청은 봄에 한 번 더 열려요.', findings: [{ title: '국가장학금 2차 신청', why: '놓치면 이번 학기 지원을 받을 수 없어요.', start: null, due: new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10), guess: true, hard: true, steps: [step('한국장학재단 로그인', 3)], docs: ['인증서'], url: 'https://www.kosaf.go.kr/', quote: '신청기간 18시까지', from: '한국장학재단', cat: 'money', i: null }] };
+  if (q.includes('쪼개라')) return { tiny: step('상자에서 부품만 꺼내기', 2), steps: [step('부품 꺼내기', 2), step('설명서 첫 장 보기', 3)], min: 5, cat: 'home', energy: 2, docs: [] };
+  if (q.includes('대신 보낼 글')) return '교수님, 안녕하세요. 답이 늦었습니다.';
+  return { items: [{ type: 'task', text: '가정통신문 회신', title: '가정통신문 회신', at: null, due: new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10), on: null, hard: true, tiny: step('회신란에 이름 쓰기', 1), steps: [step('이름 쓰기', 1)], min: 1, cat: 'admin', energy: 1, docs: [] }] };
+};
+const fix = http.createServer(async (q, r) => {
+  if (q.url.startsWith('/v1/messages')) {
+    let s = '';
+    for await (const c of q) s += c;
+    const b = JSON.parse(s);
+    const a = think(b);
+    const ev = (type, d) => r.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...d })}\n\n`);
+    r.writeHead(200, { 'content-type': 'text/event-stream' });
+    ev('message_start', { message: { id: 'm', type: 'message', role: 'assistant', model: b.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } });
+    ev('content_block_start', { index: 0, content_block: { type: 'text', text: '' } });
+    ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text: typeof a === 'string' ? a : JSON.stringify(a) } });
+    ev('content_block_stop', { index: 0 });
+    ev('message_delta', { delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 5 } });
+    ev('message_stop', {});
+    return r.end();
+  }
   r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
   const day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv', { timeZone: 'Asia/Seoul' }).replaceAll('-', '. ');
   r.end(q.url.includes('no=') || q.url.includes('view') ? `<h1>교내 근로장학생 모집 안내</h1><p>신청기간: ${day(-1)}. ~ ${day(9)}. 18:00까지</p>` : board);
 });
 await new Promise((ok) => fix.listen(0, ok));
 const F = `http://localhost:${fix.address().port}`;
-const srv = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.ts'], { env: { ...process.env, PORT: String(PORT), HARU_DB: join(dir, 'a.db'), HARU_TEST_FETCH: F, ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '' }, stdio: 'ignore' });
-for (let i = 0; i < 50; i++) if (await fetch(U + 'api/hello').then((r) => r.ok, () => false)) break; else await sleep(100);
+const serve = (port, env) => spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.ts'], { env: { ...process.env, PORT: String(port), HARU_DB: join(dir, port + '.db'), HARU_TEST_FETCH: F, ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ...env }, stdio: 'ignore' });
+const srv = serve(PORT, {});
+const smart = serve(PORT + 1, { ANTHROPIC_API_KEY: 'test', HARU_AI_BASE: F });
+const U2 = `http://localhost:${PORT + 1}/`;
+for (let i = 0; i < 50; i++) if (await fetch(U2 + 'api/hello').then((r) => r.ok, () => false)) break; else await sleep(100);
 
-process.on('SIGTERM', () => (srv.kill(), process.exit(1)));
+process.on('SIGTERM', () => (srv.kill(), smart.kill(), process.exit(1)));
 const b = await chromium.launch();
 const errs = [];
 const device = async (o = {}) => {
@@ -38,8 +65,8 @@ const device = async (o = {}) => {
   return p;
 };
 const btn = (p, name, exact = false) => p.getByRole('button', { name, exact }).first();
-const onboard = async (p) => {
-  await p.goto(U);
+const onboard = async (p, u = U) => {
+  await p.goto(u);
   await btn(p, '맡겨볼게요').click();
   await btn(p, '시작하기').click();
   await btn(p, '다음').click();
@@ -250,6 +277,27 @@ await T('밤 정리를 하고 하루를 닫는다', async () => {
   await btn(a, '내일 정할래요').click();
   await a.getByText('오늘은 여기까지').waitFor();
 });
+await T('AI를 연결하면 찾아보고, 쪼개고, 사진을 읽고, 대신 쓴다', async () => {
+  const p = await device();
+  await onboard(p, U2);
+  await throwIn(p, '국가장학금 2차 언제까지야?\n책장 조립하기');
+  await p.getByText('봄에 한 번 더 열려요').waitFor();
+  await p.getByText('상자에서 부품만 꺼내기').waitFor();
+  await axe(p, 'AI 답');
+  await p.locator('.out', { hasText: '봄에 한 번' }).getByRole('button', { name: '챙겨줘' }).click();
+  const png = await p.screenshot({ clip: { x: 0, y: 0, width: 60, height: 60 } });
+  await p.locator('input[type=file]').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: png });
+  await p.locator('.imgs img').waitFor();
+  await p.locator('.catch-b .main').click();
+  await p.getByText('가정통신문 회신').first().waitFor();
+  await close(p);
+  await p.goto(U2 + '#care');
+  await btn(p, '뭐라고 말하지?').click();
+  await btn(p, '늦은 답장').click();
+  await p.locator('dialog textarea').first().fill('교수님, 면담 날짜');
+  await p.locator('dialog').getByRole('button', { name: /써줘|쓰기|써/ }).last().click();
+  await p.waitForFunction(() => [...document.querySelectorAll('dialog textarea')].some((x) => x.value.includes('답이 늦었습니다')));
+});
 await T('키보드만으로 맡기고 닫을 수 있다', async () => {
   await d.goto(U + '#now');
   await d.locator('.hand').focus();
@@ -295,6 +343,7 @@ await T('모두 지우면 서버에도 남지 않는다', async () => {
 });
 await b.close();
 srv.kill();
+smart.kill();
 fix.close();
 rmSync(dir, { recursive: true, force: true });
 console.log(`\n${ok}개 통과${errs.length ? `, 문제 ${errs.length}개\n` + errs.join('\n') : ''}`);
