@@ -3,7 +3,7 @@ import * as A from '../../shared/act.ts';
 import { uid } from '../../shared/breakdown.ts';
 import { GRADE, WHYS } from '../../shared/why.ts';
 import type { Profile } from '../../shared/types.ts';
-import { act, forget, hasServer, hello, join, sync, toast, travel, useSnap } from '../store.ts';
+import { act, forget, fresh, hasServer, hello, join, sync, toast, travel, useSnap } from '../store.ts';
 import { mind } from '../brain.ts';
 import { Btn, canSave, Chips, copy, Icon, openSheet, saveFile, Toggle } from '../ui.tsx';
 import { PushBody } from './sheets.tsx';
@@ -79,7 +79,7 @@ export function SettingsPage() {
       <section>
         <h2>기기와 기록</h2>
         <p className="note">
-          {__DEMO__ ? '체험판이에요. 기록은 이 브라우저에만 남아요.' : link === 'on' ? '이 기기와 내 하루 서버에 저장돼요. 기기를 연결하면 같은 하루를 볼 수 있어요.' : link === 'lost' ? '서버가 이 기기를 알아보지 못해요. 기록은 기기에 그대로 있어요.' : link === 'off' ? '서버와 잠시 끊겼어요. 적은 것은 기기에 있고, 연결되면 저장돼요.' : '기록은 이 기기에만 있어요.'}
+          {__DEMO__ ? '' : link === 'on' ? '이 기기와 내 하루 서버에 저장돼요. 기기를 연결하면 같은 하루를 볼 수 있어요.' : link === 'lost' ? '서버가 이 기기를 알아보지 못해요. 기록은 기기에 그대로 있어요.' : link === 'off' ? '서버와 잠시 끊겼어요. 적은 것은 기기에 있고, 연결되면 저장돼요.' : '기록은 이 기기에만 있어요.'}
           {mind() ? ' 쪼개기와 알아보기에는 AI를 쓰고 있어요.' : ' 지금은 AI 없이 내장된 방법으로 도와드려요.'}
         </p>
         {hasServer() && (link === 'none' || link === 'lost') && <Btn className="full" onClick={() => void hello().then(() => join()).then(sync).then(() => toast('연결했어요'), () => toast('연결하지 못했어요'))}>서버에 연결하기</Btn>}
@@ -87,7 +87,7 @@ export function SettingsPage() {
         {feed && link !== 'lost' && <Btn className="full" onClick={async () => toast((await copy(`${location.origin}/cal/${feed}.ics`)) ? '캘린더 앱의 ‘구독 추가’에 붙여넣으면 돼요' : '복사하지 못했어요')}><Icon n="cal" size={20} />내 캘린더 앱에서 보기</Btn>}
         <div className="row">{canSave() && <Btn onClick={() => void save()}>내보내기</Btn>}<label className="btn soft">가져오기<input type="file" accept="application/json" hidden onChange={(e) => void load(e.target.files?.[0])} /></label></div>
         {sure ? (
-          <div className="tip"><p>기기와 서버의 모든 기록이 바로 지워지고 되돌릴 수 없어요.</p><div className="row"><Btn look="main" onClick={() => void forget().catch(() => toast('서버에서 지우지 못했어요. 연결을 확인해 주세요'))}>모두 지우기</Btn><Btn onClick={() => setSure(false)}>그만두기</Btn></div></div>
+          <div className="tip"><p>{__DEMO__ ? '' : '기기와 서버의 '}모든 기록이 바로 지워지고 되돌릴 수 없어요.</p><div className="row"><Btn look="main" onClick={() => void forget().catch(() => toast('서버에서 지우지 못했어요. 연결을 확인해 주세요'))}>모두 지우기</Btn><Btn onClick={() => setSure(false)}>그만두기</Btn></div></div>
         ) : <Btn look="text" onClick={() => setSure(true)}>모든 기록 지우기</Btn>}
       </section>
 
@@ -100,9 +100,9 @@ export function SettingsPage() {
   );
 }
 
-/** 체험판에서만: 하루의 다른 시간을 미리 본다 */
+/** 체험판에서만: 꾸며낸 한 달에서는 시간을 옮겨보고, 내 하루에서는 어디에 저장되는지 알려준다 */
 function Trial() {
-  const { now: t } = useSnap();
+  const { now: t, sample, cloud } = useSnap();
   const [at, set] = useState('0');
   const go = (k: string) => {
     set(k);
@@ -114,9 +114,18 @@ function Trial() {
   return (
     <section>
       <h2>체험판</h2>
-      <p className="note">알림과 게시판 지켜보기는 설치한 앱에서만 움직여요. 대신 시간을 옮겨보면 아침부터 밤까지 미리 볼 수 있어요. 지금은 {t.slice(11)}이에요.</p>
-      <Chips label="시간 옮겨보기"  xs={[{ k: '0', t: '지금' }, { k: '490', t: '아침' }, { k: '800', t: '한낮' }, { k: '1100', t: '해질녘' }, { k: '1385', t: '밤' }]} on={[at]} pick={go} />
-      <div className="row"><claude-share /></div>
+      {sample ? (
+        <>
+          <p className="note">지금 보는 건 꾸며낸 한 달이에요. 시간을 옮기면 아침부터 밤까지 미리 볼 수 있어요. 지금은 {t.slice(11)}이에요.</p>
+          <Chips label="시간 옮겨보기" xs={[{ k: '0', t: '지금' }, { k: '490', t: '아침' }, { k: '800', t: '한낮' }, { k: '1100', t: '해질녘' }, { k: '1385', t: '밤' }]} on={[at]} pick={go} />
+          <div className="row"><Btn look="main" onClick={() => void fresh()}>내 하루 시작하기</Btn><claude-share /></div>
+        </>
+      ) : (
+        <>
+          <p className="note">{cloud ? '적은 것은 Claude 계정의 내 공간에 저장돼서, 다른 기기에서 열어도 이어져요. 나만 볼 수 있어요.' : '적은 것은 이 브라우저에만 남아요.'} 꺼져 있을 때 오는 알림과 게시판 지켜보기는 설치한 앱에서 움직여요.</p>
+          <div className="row"><claude-share /></div>
+        </>
+      )}
     </section>
   );
 }

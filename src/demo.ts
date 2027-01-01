@@ -4,7 +4,8 @@ import { makeTask, understand } from '../shared/capture.ts';
 import { cleanAnswer, cleanBroken, cleanFindings, cleanItems, context, P, SHAPE, SYSTEM } from '../shared/prompts.ts';
 import { addDays, at, lifeDay, minOfDay } from '../shared/time.ts';
 import { useEars, useMind, type Img, type Mind } from './brain.ts';
-import { act, ApiError, now, set } from './store.ts';
+import { putKv } from './persist.ts';
+import { act, ApiError, fresh, get, now, set, subscribe, take, useBurn } from './store.ts';
 import { useSaver } from './ui.tsx';
 
 /** 설치 없이 눌러보는 체험판. 서버 대신, 보고 있는 사람의 Claude를 빌려 쓴다 (허락은 claude.ai가 묻는다). */
@@ -92,10 +93,120 @@ async function ears(): Promise<void> {
   });
   set({});
 }
-export function wire(): void {
+// ── 내 계정의 저장 공간 (다른 사람은, 이 페이지를 만든 사람도 볼 수 없다)
+interface Shot {
+  docChanges(): { type: string; doc: { id: string; data(): Record<string, unknown> | undefined } }[];
+  metadata: { fromCache: boolean };
+}
+interface Cloud {
+  collection(p: string): { doc(id: string): { set(d: object): Promise<void>; delete(): Promise<void> }; onSnapshot(f: (s: Shot) => void, g: () => void): () => void };
+}
+/** 적힌 순서만 다른 것은 같은 것으로 본다 */
+const memo = new WeakMap<object, string>();
+const flat = (e: Entity): string => {
+  let j = memo.get(e);
+  if (!j)
+    memo.set(e, (j = JSON.stringify(e, (k, x: unknown) =>
+      k === 'ev' ? [...(x as Ev[])].sort((a, b) => a.t.localeCompare(b.t) || (a.i ?? a.type).localeCompare(b.i ?? b.type))
+      : k === 'cut' ? [...(x as string[])].sort()
+      : x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : x)));
+  return j;
+};
+const docId = (id: string): string => id.replace(/[^\w\-.:]/g, (c) => '~' + c.charCodeAt(0).toString(16)).slice(0, 180);
+
+/** 저장 공간의 첫 대답이 오면(또는 쓸 수 없으면) 끝난다 */
+async function cloud(kv: Map<string, unknown>): Promise<void> {
+  const [db, user] = await Promise.all([use<Cloud>('db'), use<{ id(): Promise<string | null> }>('user')]);
+  const id = await user?.id();
+  if (!db || !id) return;
+  const col = db.collection('data/users/' + id);
+  const there = new Map<string, string>();
+  let since = (kv.get('since') as number) ?? 0;
+  if (!since) putKv('since', (since = Date.now()));
+  let on = false;
+  let busy = false;
+  let timer = 0;
+  const push = async () => {
+    if (!on || busy || get().sample || !get().s.me.onboarded) return;
+    busy = true;
+    try {
+      for (let e; (e = A.entities(get().s).find((x) => x.u > 1 && there.get(x.id) !== flat(x))); ) {
+        const j = flat(e);
+        await col.doc(docId(e.id)).set({ j });
+        there.set(e.id, j);
+      }
+      if (!get().cloud) set({ cloud: true });
+    } catch (e) {
+      // 쓸 수 없는 사람이거나 가득 찼으면 그만두고, 잠깐 끊긴 거면 다시 한다
+      if (['unavailable', 'resource_exhausted'].includes((e as { code?: string }).code ?? '')) timer = window.setTimeout(() => void push(), 20_000);
+      else set({ cloud: (on = false) });
+    } finally {
+      busy = false;
+    }
+  };
+  useBurn(async () => {
+    if (!on) return 0;
+    on = false;
+    try {
+      const ids = [...there.keys()];
+      const at = (since = Date.now());
+      await col.doc('gone').set({ at });
+      for (let i = 0; i < ids.length; i += 6) await Promise.all(ids.slice(i, i + 6).map((x) => col.doc(docId(x)).delete()));
+      there.clear();
+      return at;
+    } finally {
+      on = true;
+    }
+  });
+  let last = get().s;
+  let show = get().sample;
+  subscribe(() => {
+    const { s, sample: now } = get();
+    if (show && !now) queueMicrotask(() => there.size && take([...there.values()].map((j) => JSON.parse(j) as Entity)));
+    show = now;
+    if (s === last) return;
+    last = s;
+    clearTimeout(timer);
+    timer = window.setTimeout(() => void push(), 1200);
+  });
+  await new Promise<void>((ok) => {
+    col.onSnapshot(
+      (q) => {
+        const es: Entity[] = [];
+        for (const { type, doc } of q.docChanges()) {
+          const d = doc.data();
+          if (type === 'removed' || !d) continue;
+          if (doc.id === 'gone') {
+            // 다른 기기에서 모두 지웠다면 여기서도 지운다
+            if ((d.at as number) > since) void fresh((since = d.at as number)), there.clear();
+            continue;
+          }
+          try {
+            const e = JSON.parse(d.j as string) as Entity;
+            there.set(e.id, flat(e));
+            es.push(e);
+          } catch {
+            /* 읽을 수 없는 것은 넘긴다 */
+          }
+        }
+        const mine = new Map(A.entities(get().s).map((e) => [e.id, e]));
+        const news = es.filter((e) => !mine.has(e.id) || flat(mine.get(e.id)!) !== flat(e));
+        if (news.length && !get().sample) take(news);
+        if (q.metadata.fromCache) return;
+        on = true;
+        ok();
+        void push();
+      },
+      () => (set({ cloud: (on = false) }), ok()),
+    );
+  });
+}
+export function wire(kv: Map<string, unknown>): Promise<void> {
   void claude();
   void ears();
   void use<Downloads>('downloads').then((d) => d && useSaver((filename, data) => d.save({ filename, data }).then(() => true, () => false)));
+  return cloud(kv);
 }
 
 // ── 한 달 쓴 하루 ─────────────────────────────────────────
@@ -143,5 +254,7 @@ export function sample(): void {
     } else if (x.type === 'memo') out.push(A.newMemo(x.text, t));
     else if (x.type === 'park') out.push(A.newPark(x.text, t));
   }
+  putKv('sample', true);
+  set({ sample: true });
   act(out.map((e) => A.touch(e, {})));
 }

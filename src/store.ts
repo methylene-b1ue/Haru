@@ -35,6 +35,10 @@ export interface Snap {
   /** 이번에 열려 있는 동안만 기억하는 것 */
   x: Session;
   toast?: Toast;
+  /** 체험판: 꾸며낸 한 달을 보는 중 */
+  sample?: boolean;
+  /** 체험판: 내 Claude 계정의 저장 공간에 이어져 있음 */
+  cloud?: boolean;
 }
 let snap: Snap = { ready: false, s: A.emptyState(TZ), now: nowIn(TZ), sent: [], link: 'none', ai: false, push: 'unknown', x: { away: 0, skip: [] } };
 const subs = new Set<() => void>();
@@ -63,6 +67,16 @@ export function act(es: Entity | Entity[], msg?: string): void {
       setX({ done: undefined });
       act(A.undo(before, list));
     });
+}
+/** 다른 곳에서 온 것을 합친다 */
+export function take(es: Entity[]): void {
+  const s = A.apply(snap.s, es);
+  const m = byId(s);
+  putEnts(es.flatMap((e) => m.get(e.id) ?? []));
+  set({ s });
+  if (!snap.ready) return;
+  daily();
+  visit();
 }
 const byId = (s: State) => new Map(A.entities(s).map((e) => [e.id, e]));
 function save(s: State, list: Entity[]) {
@@ -181,9 +195,24 @@ export function sync(): Promise<void> {
 }
 export async function forget(): Promise<void> {
   if (token) await api('/api/me/all', undefined, 'DELETE');
+  const at = snap.sample ? 0 : await burn?.();
+  if (__DEMO__) return fresh(at);
   await wipe();
   location.hash = '';
   location.reload();
+}
+/** 체험판에서 저장 공간을 비우는 방법. 비운 시각을 돌려준다 */
+let burn: (() => Promise<number>) | undefined;
+export const useBurn = (f: typeof burn): void => void (burn = f);
+/** 체험판을 처음으로 되돌린다 */
+export async function fresh(since?: number): Promise<void> {
+  // 화면부터 비운다: 지우는 동안 옛 기록이 다시 저장되지 않게
+  day = '';
+  warp = 0;
+  location.hash = '';
+  set({ s: A.emptyState(TZ), sent: [], x: { away: 0, skip: [] }, now: nowIn(TZ), sample: undefined, toast: undefined });
+  await wipe();
+  if (since) putKv('since', since);
 }
 
 // ── 시작 ─────────────────────────────────────────────────
@@ -210,16 +239,16 @@ function visit() {
   const l = snap.s.days[lifeDay(n, snap.s.me)];
   if (!l?.seen || diff(l.seen, n) >= 10) act(A.seen(snap.s, n));
 }
-export async function boot(): Promise<void> {
+export async function boot(more?: (kv: Map<string, unknown>) => Promise<unknown>): Promise<void> {
   const { ents, kv } = await open();
   token = (kv.get('token') as string) ?? '';
   rev = (kv.get('rev') as number) ?? 0;
   synced = (kv.get('synced') as Record<string, number>) ?? {};
   let s = A.apply(A.emptyState(TZ), ents);
   // 마지막으로 만난 서버를 기억해서, 끊겨 있어도 '서버 없음'으로 보이지 않게 한다
-  set({ ...(kv.get('hello') as object), s, sent: (kv.get('sent') as Sent[]) ?? [], feed: kv.get('feed') as string, link: token ? 'off' : 'none', now: nowIn(s.me.tz) });
-  const first = hello().then(sync);
-  await Promise.race([first, new Promise((ok) => setTimeout(ok, token ? 1500 : 300))]);
+  set({ ...(kv.get('hello') as object), s, sent: (kv.get('sent') as Sent[]) ?? [], feed: kv.get('feed') as string, link: token ? 'off' : 'none', now: nowIn(s.me.tz), sample: !!kv.get('sample') });
+  const first = Promise.all([hello().then(sync), more?.(kv)]);
+  await Promise.race([first, new Promise((ok) => setTimeout(ok, more && !s.me.onboarded ? 2500 : token ? 1500 : 300))]);
   s = snap.s;
   if (s.me.tz !== TZ && s.me.onboarded) act(A.setMe(s, { tz: TZ }));
   set({ ready: true, x: { ...snap.x, away: s.me.onboarded ? A.daysAway(snap.s, now()) : 0 } });

@@ -7,5 +7,4 @@ import { boot } from './store.ts';
 import { setupPush } from './push.ts';
 
 createRoot(document.getElementById('root')!).render(<App />);
-if (__DEMO__) void import('./demo.ts').then((d) => d.wire());
-void boot().then(setupPush);
+void boot(__DEMO__ ? (kv) => import('./demo.ts').then((d) => d.wire(kv)) : undefined).then(setupPush);
