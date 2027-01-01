@@ -207,5 +207,5 @@ export const addKind = (voice: string, reply: string, now: number) => mut((s) =>
 export const setSafety = (x: State['safety']) => mut((s) => { s.safety = x })
 export const setSet = (x: Partial<Settings>) => mut((s) => { Object.assign(s.set, x) })
 export const asked = (k: string, now: number) => mut((s) => { s.set.asked[k] = now })
-export const wipe = () => { past.length = 0; state = blank(); acted = Date.now(); subs.forEach((f) => f()); flush() }
+export const wipe = () => { past.length = 0; state = blank(); acted = Date.now(); try { localStorage.removeItem('haru-draft') } catch { /* 없으면 그만이다 */ } subs.forEach((f) => f()); flush() }
 export const areaOf = (t: Thing): Area => t.area

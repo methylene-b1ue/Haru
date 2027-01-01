@@ -247,9 +247,9 @@ describe('두 기기의 기록', async () => {
     expect(settle(A, B, 100)).not.toBe(A)
   })
   it('달마다 나눠 담았다가 그대로 되돌린다', () => {
-    const s = { ...B, days: { ...B.days, '2026-12-31': day('2026-12-31', 1, [piece('z', 1)]) } }
+    const s = { ...B, items: [{ id: 'i1', text: '우유', area: 'eat' as const, steps: [], created: Date.UTC(2026, 11, 3), touched: 1 }, { id: 'i2', text: '세금', area: 'body' as const, steps: [], created: Date.UTC(2027, 0, 3), touched: 1 }], days: { ...B.days, '2026-12-31': day('2026-12-31', 1, [piece('z', 1)]) } }
     const docs = split(s)
-    expect([...docs.keys()]).toEqual(['items', 'm-2027-01', 'm-2026-12', 'core'])
+    expect([...docs.keys()]).toEqual(['i-2026-12', 'i-2027-01', 'm-2027-01', 'm-2026-12', 'core'])
     const back = join([...docs].map(([id, d]) => ({ id, data: JSON.parse(JSON.stringify(d)) as Record<string, unknown> })))!
     expect(JSON.parse(JSON.stringify(back))).toEqual(JSON.parse(JSON.stringify(s)))
     expect(join([{ id: 'm-2027-01', data: { days: {} } }])).toBeNull()

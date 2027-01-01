@@ -19,7 +19,8 @@ type Claude = { use<K extends keyof Uses>(k: K): Promise<Uses[K] | null> }
 /** 한 문서가 256KB를 넘지 않도록 달마다 나눈다. 바뀐 문서만 쓰고, 'core'를 맨 뒤에 쓴다. */
 export function split(s: State): Map<string, object> {
   const { days, items, ...core } = s
-  const out = new Map<string, object>([['items', { items }]])
+  const out = new Map<string, object>()
+  for (const i of items) { const m = 'i-' + new Date(i.created).toISOString().slice(0, 7); const d = (out.get(m) ?? { items: [] }) as { items: unknown[] }; d.items.push(i); out.set(m, d) }
   for (const k in days) { const m = 'm-' + k.slice(0, 7); const d = (out.get(m) ?? { days: {} }) as { days: Record<string, unknown> }; d.days[k] = days[k]; out.set(m, d) }
   out.set('core', core)
   return out
@@ -27,7 +28,7 @@ export function split(s: State): Map<string, object> {
 export function join(docs: { id: string; data: Record<string, unknown> }[]): State | null {
   const core = docs.find((d) => d.id === 'core')
   if (!core) return null
-  return heal({ ...core.data, items: docs.find((d) => d.id === 'items')?.data.items ?? [], days: Object.assign({}, ...docs.filter((d) => d.id.startsWith('m-')).map((d) => d.data.days)) })
+  return heal({ ...core.data, items: docs.filter((d) => d.id.startsWith('i-')).sort((a, b) => (a.id < b.id ? -1 : 1)).flatMap((d) => d.data.items as unknown[]), days: Object.assign({}, ...docs.filter((d) => d.id.startsWith('m-')).map((d) => d.data.days)) })
 }
 const later = <T>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))])
 const BASE = 'haru-synced'
@@ -77,7 +78,11 @@ async function connect(claude: Claude) {
       for (const [k, d] of docs) { const j = JSON.stringify(d); if (wrote.get(k) === j) continue; await col.doc(k).set(JSON.parse(j) as object); wrote.set(k, j) }
       for (const k of [...wrote.keys()]) if (!docs.has(k)) { await col.doc(k).delete(); wrote.delete(k) }
       try { localStorage.setItem(BASE, String(s.saved ?? 0)) } catch { /* 다음에 다시 맞춘다 */ }
-    } catch { next ??= s; clearTimeout(timer); timer = setTimeout(push, 20000) } finally { busy = false }
+    } catch (e) {
+      // 잠깐 막힌 것이면 다시 해 보고, 쓸 수 없는 자리면 이 기기에만 둔다
+      if (['unavailable', 'resource_exhausted'].includes((e as { code?: string }).code ?? 'unavailable')) { next ??= s; clearTimeout(timer); timer = setTimeout(() => { timer = undefined; void push() }, 20000) }
+      else { host.place = 'device'; setMirror(null) }
+    } finally { busy = false }
     if (next && !timer) void push()
   }
   // 먼저 읽고, 확실한 답을 받은 다음에만 쓴다

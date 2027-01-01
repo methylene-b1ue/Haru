@@ -20,9 +20,15 @@ export const whenText = (c: Pick<Caught, 'at' | 'due' | 'daily'>): string => {
 type Rec = { lang: string; interimResults: boolean; continuous: boolean; start(): void; stop(): void; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void; onerror: () => void }
 const Speech = (window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }).SpeechRecognition ?? (window as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition
 
+/** 적다가 다른 데로 가거나 앱이 닫혀도 쓰던 글은 남는다. */
+const draft = {
+  get: () => { try { return localStorage.getItem('haru-draft') ?? '' } catch { return '' } },
+  set: (x: string) => { try { if (x) localStorage.setItem('haru-draft', x); else localStorage.removeItem('haru-draft') } catch { /* 남기지 못해도 쓰는 데는 지장이 없다 */ } },
+}
 /** 꺼내기. 분류도 날짜도 묻지 않는다. 아는 만큼 알아듣고 제자리에 둔다. */
 export function Catch({ s, night, nav, text = '' }: { s: State; night: boolean; nav: Nav; text?: string }) {
-  const [t, setT] = useState(text)
+  const [t, setT0] = useState(() => text || draft.get())
+  const setT = (x: string) => { setT0(x); draft.set(x) }
   const [got, setGot] = useState<Caught[]>([])
   const [hear, setHear] = useState(false)
   const rec = useRef<Rec | null>(null)

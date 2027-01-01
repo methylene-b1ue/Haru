@@ -77,6 +77,19 @@ test('위험한 줄과 함께 적은 다른 할 일은 잃지 않는다', async 
   await expect(page.getByText('죽고 싶다')).toHaveCount(0)
 })
 
+test('꺼내다가 닫혀도 쓰던 글이 남는다', async ({ page }) => {
+  await open(page)
+  await tap(page, '꺼내기')
+  await page.getByLabel('머릿속에 있는 것').fill('세탁소에 코트')
+  await page.reload()
+  await tap(page, '꺼내기')
+  await expect(page.getByLabel('머릿속에 있는 것')).toHaveValue('세탁소에 코트')
+  await tap(page, '꺼내 놓기')
+  await page.reload()
+  await tap(page, '꺼내기')
+  await expect(page.getByLabel('머릿속에 있는 것')).toHaveValue('')
+})
+
 test('인터넷이 끊겨도 열리고 기록된다', async ({ page, context }) => {
   await page.goto('/')
   await page.evaluate(async () => { await navigator.serviceWorker.ready; if (!navigator.serviceWorker.controller) await new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r)) })

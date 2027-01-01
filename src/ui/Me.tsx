@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { createElement, useMemo, useRef, useState } from 'react'
 import type { Safety, State } from '../engine/types'
 import { LIBRARY } from '../engine/library'
 import { PHQ, PHQ_OPT, insights, median, phqBand, visitRows } from '../engine/insights'
@@ -142,6 +142,7 @@ export function Crisis({ s, night, nav }: { s: State; night: boolean; nav: Nav }
     <Page title="지금 혼자 있지 않아도 돼요" lead="죽고 싶은 마음은 지나가기도 해요. 지나갈 때까지 같이 있어 줄 사람과 연결될 수 있어요." dye="somok" night={night} onBack={nav.back}>
       <ul className="calls">{LINES.map(([n, t, e]) => n === 'sms' ? <li key={n}><a href="sms:109"><Icon n="text" /><div><b className="t">{t}</b><small>{e}</small></div></a></li>
         : <li key={n}><a href={'tel:' + n.replace(/-/g, '')}><Icon n="phone" /><div><b>{n}</b><span>{t}</span><small>{e}</small></div></a></li>)}</ul>
+      {__SINGLE__ && <p className="note">눌러도 전화로 넘어가지 않으면, 전화 앱에서 번호를 직접 눌러 주세요.</p>}
       <p className="note">카카오톡이 편하면 <a href="https://www.129.go.kr/etc/madlan" target="_blank" rel="noreferrer">마들랜</a>에서 이야기할 수 있어요. 스스로 다치게 할 만한 물건이 가까이 있다면, 손이 닿지 않는 곳으로 옮기거나 다른 방으로 가세요.</p>
       <h2>내가 적어 둔 계획</h2>
       {edit ? <>{Q.map(([k, l, p]) => <div className="fields" key={k}><label htmlFor={'sf-' + k}>{l}</label><textarea id={'sf-' + k} rows={2} value={d[k]} placeholder={p} onChange={(e) => setD({ ...d, [k]: e.target.value })} /></div>)}<button className="btn" onClick={() => { setSafety(d); setEdit(false) }}>적어 두기</button></>
@@ -192,6 +193,7 @@ export function Setup({ s, night, nav }: { s: State; night: boolean; nav: Nav })
       <input ref={f} type="file" id="import" accept="application/json,.json" hidden onChange={async (e) => { const x = e.target.files?.[0]; e.target.value = ''; if (!x) return; try { const h = heal(JSON.parse(await x.text())); if (!h) throw 0; replaceAll(h); setMsg('기록을 가져왔어요.') } catch { setMsg('하루에서 만든 파일이 아니에요. 지금 기록은 그대로예요.') } }} />
       {sure ? <div className="sure"><p>모든 천과 기록이 지워지고 되돌릴 수 없어요.</p><div className="pair"><button className="btn sm" onClick={() => { wipe(); nav.reset() }}>모두 지우기</button><button className="btn sm line" onClick={() => setSure(false)}>그대로 두기</button></div></div> : <button className="text" onClick={() => setSure(true)}>기록 모두 지우기</button>}
       {msg && <p role="status" className="note">{msg}</p>}
+      {__SINGLE__ && createElement('claude-share', { hidden: true }, <button className="btn line sm">이 페이지를 다른 사람과 쓰기</button>)}
       <p className="note">하루는 의료기기가 아니고, 진단이나 치료를 대신하지 않아요.</p>
     </Page>
   )
