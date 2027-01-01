@@ -253,7 +253,7 @@ export function split(text: string): string[] {
     .replace(/([가-힣]야)\s*(?:되고|하고|하는데|되는데|돼|해|함|됨|해요|돼요)(?=\s+[가-힣\d])/g, '$1\n')
     .replace(/\s(있고|있는데)\s/g, ' $1\n')
     .replace(/(?:^|\s)(?:그리고(?:\s*나서)?|그\s*다음에?|또)\s/g, '\n')
-    .split(/\n|[;]|[.!?](?=\s|$)|,(?!\d)|、|\s\/\s/)
+    .split(/\n|[;]|[.!](?=\s|$)|(?<=\?)\s*|,(?!\d)|、|\s\/\s/)
     .map((x) => x.trim())
     .filter((x) => x.replace(/[^가-힣a-zA-Z0-9]/g, '').length >= 2);
 }

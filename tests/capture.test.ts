@@ -13,6 +13,8 @@ describe('말 알아듣기', () => {
     expect(kind('여권은 책상 두번째 서랍에 뒀어')).toEqual(['memo']);
     expect(kind('에어팟 사고 싶다')).toEqual(['park']);
     expect(kind('청년월세 신청 언제야?')).toEqual(['ask']);
+    expect(kind('국가장학금 언제까지야?')).toEqual(['ask']);
+    expect(kind('설거지\n국가장학금 언제까지야\n여권 갱신 비용 얼마?')).toEqual(['task', 'ask', 'ask']);
     expect(kind('너무 힘들다')).toEqual(['feel']);
     expect(kind('https://cse.snu.ac.kr/ko/community/notice 여기 장학금 지켜봐줘')).toEqual(['link']);
     expect(kind('와이파이 비번 haru1234')).toEqual(['memo']);

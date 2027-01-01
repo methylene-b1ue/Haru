@@ -80,6 +80,8 @@ export interface Task extends Base {
 
 export type EvType = 'done' | 'part' | 'start' | 'care' | 'rest' | 'stuck' | 'gone';
 export interface Ev {
+  /** 되돌리기에 쓰는 고유값 */
+  i?: string;
   t: LT;
   type: EvType;
   id?: string;
@@ -100,6 +102,8 @@ export interface DayLog extends Base {
   sky?: Sky;
   skyAt?: LT;
   ev: Ev[];
+  /** 되돌린 사건의 i. 합칠 때 다른 기기에서 되살아나지 않게 한다 */
+  cut?: string[];
   closed?: LT;
   line?: string;
   seen?: LT;
@@ -189,7 +193,8 @@ export interface Profile extends Base {
 
 export interface Live extends Base {
   k: 'live';
-  focus?: { id: string; title: string; start: LT; plan: number; size: Size } | null;
+  /** ms: 초 단위로 해를 움직이기 위한 시작 시각 */
+  focus?: { id: string; title: string; start: LT; ms?: number; plan: number; size: Size } | null;
 }
 
 export type Role =

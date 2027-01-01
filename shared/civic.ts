@@ -224,9 +224,11 @@ export function civicDue(me: Profile, now: LT): CivicHit[] {
   });
 }
 
+/** 한 해 내내 열려 있어서 마감이라고 부를 수 없는 것 */
+export const always = (h: CivicHit): boolean => h.start.slice(5, 10) === '01-01' && h.end.slice(5, 10) === '12-31' && !h.item.hard;
 export function civicFinding(h: CivicHit, now: LT): Omit<Finding, 'id' | 'u'> {
   return {
-    k: 'find', key: h.key, title: h.title, why: h.item.why, due: h.end, start: h.start, guess: h.guess || undefined, hard: h.hard || undefined,
+    k: 'find', key: h.key, title: h.title, why: h.item.why, due: always(h) ? undefined : h.end, start: h.start, guess: h.guess || undefined, hard: h.hard || undefined,
     steps: parseSteps(h.item.steps), docs: h.item.docs ?? [], url: h.item.url, from: h.item.from, state: 'new', at: now, cat: h.item.cat,
   };
 }

@@ -21,12 +21,12 @@ export function dayLog(s: State, date: Day): DayLog {
 }
 export function logEv(s: State, now: LT, ev: Omit<Ev, 't'>): DayLog {
   const d = dayLog(s, lifeDay(now, s.me));
-  return up(d, { ev: [...d.ev, { t: now, ...ev }] });
+  return up(d, { ev: [...d.ev, { i: uid(), t: now, ...ev }] });
 }
 const evOf = (t: Task, type: EvType, x: Partial<Ev> = {}): Omit<Ev, 't'> => ({ type, id: t.id, title: t.title, cat: t.cat, ...x });
 
 export const start = (s: State, t: Task, size: Size, planMin: number, now: LT): Entity[] => [
-  up(s.live, { focus: { id: t.id, title: t.title, start: now, plan: planMin, size } }),
+  up(s.live, { focus: { id: t.id, title: t.title, start: now, ms: Date.now(), plan: planMin, size } }),
   logEv(s, now, evOf(t, 'start', { size })),
 ];
 
@@ -138,10 +138,12 @@ export function merge(a: Entity | undefined, b: Entity): Entity {
   if (!a) return b;
   if (a.k === 'day' && b.k === 'day') {
     const [o, n] = a.u <= b.u ? [a, b] : [b, a];
-    const key = (e: Ev) => `${e.t}|${e.type}|${e.id ?? e.title ?? ''}`;
+    const key = (e: Ev) => e.i ?? `${e.t}|${e.type}|${e.id ?? e.title ?? ''}`;
+    const cut = [...new Set([...(o.cut ?? []), ...(n.cut ?? [])])];
     const m = new Map<string, Ev>();
     for (const e of [...o.ev, ...n.ev]) m.set(key(e), e);
-    return { ...o, ...n, ev: [...m.values()].sort((x, y) => x.t.localeCompare(y.t)) };
+    for (const c of cut) m.delete(c);
+    return { ...o, ...n, ev: [...m.values()].sort((x, y) => x.t.localeCompare(y.t)), ...(cut.length ? { cut } : {}) };
   }
   return b.u >= a.u ? b : a;
 }
@@ -167,5 +169,18 @@ export function apply(s: State, es: Entity[]): State {
     else if (e.k === 'live') n.live = merge(n.live, e) as Live;
   }
   return n;
+}
+/** 방금 한 동작 되돌리기: before는 동작 직전의 상태, es는 그 동작이 바꾼 것들 */
+export function undo(before: State, es: Entity[]): Entity[] {
+  const old = new Map(entities(before).map((e) => [e.id, e]));
+  return es.map((e): Entity => {
+    const o = old.get(e.id);
+    if (e.k === 'day') {
+      const was = (o as DayLog | undefined) ?? { ...e, ev: [], sky: undefined, skyAt: undefined, closed: undefined, line: undefined };
+      const keep = new Set(was.ev.map((x) => x.i));
+      return up(was, { ev: was.ev, cut: [...(was.cut ?? []), ...e.ev.flatMap((x) => (x.i && !keep.has(x.i) ? [x.i] : []))] });
+    }
+    return o ? up(o, {}) : remove(e);
+  });
 }
 export const entities = (s: State): Entity[] => [s.me, s.live, ...s.tasks, ...Object.values(s.days), ...s.watches, ...s.finds, ...s.parks, ...s.memos];

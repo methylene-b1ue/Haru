@@ -79,7 +79,7 @@ export function tick(s: State, sent: Sent[], now: LT): Nudge[] {
       const leave = add(t.at, -t.travel);
       const prep = add(leave, -prepMin(s));
       if (near(prep, prepMin(s)) && !has(`ev:${t.id}:${t.at}:prep`))
-        out.push({ key: `ev:${t.id}:${t.at}:prep`, type: 'event', id: t.id, title: `나갈 준비할 시간이에요`, body: `${clock(leave)}에 나가면 ${q(t.title)}에 여유 있게 도착해요.`, acts: [{ a: 'ok', t: '준비 시작' }, { a: 'snooze10', t: '10분 뒤' }], go: '#day' });
+        out.push({ key: `ev:${t.id}:${t.at}:prep`, type: 'event', id: t.id, title: `나갈 준비할 시간이에요`, body: `${clock(leave)}에 나가면 ${q(t.title)}에 여유 있게 도착해요.`, acts: [{ a: 'ok', t: '준비할게요' }], go: '#day' });
       if (near(add(leave, -5), 15) && !has(`ev:${t.id}:${t.at}:go`))
         out.push({ key: `ev:${t.id}:${t.at}:go`, type: 'event', id: t.id, title: '지금 신발 신으면 딱 맞아요', body: `${q(t.title)} ${clock(t.at)}${t.docs?.length ? ` · 챙길 것: ${t.docs.join(', ')}` : ' · 폰, 지갑, 열쇠'}`, acts: [{ a: 'ok', t: '나가요' }], go: '#day' });
     } else if (near(add(t.at, -10), 10) && !has(`ev:${t.id}:${t.at}:soon`))
@@ -143,7 +143,8 @@ export function tick(s: State, sent: Sent[], now: LT): Nudge[] {
     return out;
   }
 
-  if (!log?.sky && near(add(wake, 15), 150) && !has(`brief:${date}`)) {
+  // 처음 만난 날 아침은 방금 인사했으니 건너뛴다
+  if (!log?.sky && lifeDay(s.me.onboarded, s.me) !== date && near(add(wake, 15), 150) && !has(`brief:${date}`)) {
     const p = plan(s, now);
     const ev = p.blocks.find((b) => b.kind === 'event' || b.kind === 'calendar');
     const hard = open.find((t) => t.hard && t.due && dayOf(t.due) === date);
