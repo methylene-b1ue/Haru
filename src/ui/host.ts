@@ -38,6 +38,7 @@ export async function start() {
   const claude = (window as unknown as { claude?: Claude }).claude
   if (!__SINGLE__ || !claude?.use) return load()
   Object.assign(host, { sensors: false, speech: false, print: false, files: false })
+  saver.save = async () => false
   void claude.use('downloads').then((d) => {
     if (!d) return
     host.files = true
