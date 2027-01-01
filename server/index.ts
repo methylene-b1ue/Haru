@@ -28,10 +28,11 @@ export async function start(port = +(process.env.PORT ?? 8787), file = process.e
     c.header('Referrer-Policy', 'no-referrer');
     c.header('Permissions-Policy', 'geolocation=(), camera=(self), microphone=(self)');
     c.header('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
-    if (c.req.path.startsWith('/assets/')) c.header('Cache-Control', 'public, max-age=31536000, immutable');
+    if (c.req.path.startsWith('/assets/') && c.res.ok) c.header('Cache-Control', 'public, max-age=31536000, immutable');
     else if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-cache');
   });
   app.use('*', serveStatic({ root: './dist' }));
+  app.get('/assets/*', (c) => c.text('not found', 404, { 'Cache-Control': 'no-store' }));
   app.get('*', (c) => (existsSync('dist/index.html') ? c.html(readFileSync('dist/index.html', 'utf8')) : c.text('먼저 npm run build 를 실행해 주세요.', 503)));
 
   const server = serve({ fetch: app.fetch, port, hostname: process.env.HOST ?? '0.0.0.0' });

@@ -71,6 +71,11 @@ const srv = http.createServer((q, r) => {
     if (u.pathname === '/board/list') return r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(board);
     if (u.pathname === '/board/view') return r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(`<html><body>${pages[u.searchParams.get('no')!] ?? ''}</body></html>`);
     if (u.pathname === '/cal.ics') return r.writeHead(200, { 'content-type': 'text/calendar' }).end('BEGIN:VCALENDAR\r\nX-WR-CALNAME:회사\r\nBEGIN:VEVENT\r\nUID:a1\r\nDTSTART;TZID=Asia/Seoul:20261207T140000\r\nDTEND;TZID=Asia/Seoul:20261207T150000\r\nRRULE:FREQ=WEEKLY;BYDAY=MO\r\nEXDATE;TZID=Asia/Seoul:20270111T140000\r\nSUMMARY:주간 회의\\, 본부\r\nBEGIN:VALARM\r\nTRIGGER:-PT10M\r\nDESCRIPTION:x\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n');
+    if (u.pathname === '/cut') {
+      // 압축된 응답을 보내다 끊어버리는 사이트
+      r.writeHead(200, { 'content-type': 'text/html', 'content-encoding': 'gzip', 'content-length': '5000' }).write(Buffer.from('1f8b0800000000000003', 'hex'));
+      return void setTimeout(() => r.destroy(), 30);
+    }
     r.writeHead(404).end();
   });
 });
@@ -201,6 +206,37 @@ it('게시판을 지켜보다가 신청 기간을 찾아낸다 (AI 없이)', asy
   expect(k.steps.length).toBeGreaterThan(1);
 });
 
+it('푸시 서버가 잠깐 안 되면 다음 분에 다시 보낸다', async () => {
+  await person();
+  pushStatus = 503;
+  await agent.round(T0 - 60 * 60_000);
+  expect(got).toHaveLength(0);
+  pushStatus = 201;
+  await agent.round(T0 - 59 * 60_000);
+  await agent.round(T0 - 58 * 60_000);
+  expect(got.map((g) => g.msg.type)).toEqual(['brief']);
+});
+
+it('한 사람의 자료가 망가져도 다른 사람의 알림은 간다', async () => {
+  const bad = await person({ tz: 'Nowhere/Land' });
+  expect(db.get<{ tz: string }>('SELECT tz FROM user WHERE id=?', bad.uid)!.tz).toBe(TZ);
+  db.run('UPDATE ent SET json=? WHERE uid=?', '{', bad.uid);
+  await person({ name: '지우' });
+  const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+  await agent.round(T0 - 60 * 60_000);
+  err.mockRestore();
+  expect(got.map((g) => g.msg.title)).toEqual(['지우님, 오늘 마음 날씨는 어때요?']);
+});
+
+it('오래된 알림 기록은 지우고, 저장 공간에는 끝이 있다', async () => {
+  const { t, uid } = await person();
+  db.run('INSERT INTO sent VALUES(?,?,?,?,?,?)', uid, 'old', '2026-09-01T09:00', 'care', null, null);
+  await agent.round(T0);
+  expect(db.all('SELECT * FROM sent WHERE key=?', 'old')).toHaveLength(0);
+  for (let i = 0; i < 4; i++) await sync(t, [{ k: 'memo', id: 'm' + i, u: 9, text: 'x'.repeat(8e6), at: '2027-01-04T09:00' } as never]);
+  expect((await sync(t, [{ k: 'memo', id: 'm9', u: 9, text: 'x', at: '2027-01-04T09:00' } as never])).s).toBe(413);
+});
+
 it('캘린더 주소를 지켜보면 일정이 들어온다', async () => {
   const { t, uid } = await person();
   const p = await call('/api/me/probe', { url: base + '/cal.ics' }, t);
@@ -215,6 +251,7 @@ it('내부망 주소와 없는 페이지는 친절하게 거절한다', async ()
   const { t } = await person();
   expect((await call('/api/me/probe', { url: 'http://169.254.169.254/x' }, t)).j.error).toBe('쓸 수 없는 주소예요');
   expect((await call('/api/me/probe', { url: base + '/nope' }, t)).j.error).toContain('404');
+  expect((await call('/api/me/probe', { url: base + '/cut' }, t)).s).toBe(422);
 });
 
 it('AI: 키가 없으면 503, 있으면 검색 도구와 대체 모델 설정으로 부르고 마지막 블록을 읽는다', async () => {

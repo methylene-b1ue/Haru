@@ -7,6 +7,8 @@ import type { Db } from './db.ts';
 import { send, type Sub, type Vapid } from './push.ts';
 import { check, watchDue } from './watch.ts';
 
+const oops = (e: unknown) => console.error('[agent]', e instanceof Error ? e.message : e);
+
 /** 사용자가 앱을 열지 않아도 도는 쪽. 매분 모든 사용자를 한 바퀴 본다. */
 export class Agent {
   db: Db;
@@ -15,6 +17,7 @@ export class Agent {
   private busy = false;
   private checking = new Set<string>();
   private kept = new Map<string, string>();
+  private swept = '';
   constructor(db: Db, vapid: Vapid, aiDaily: number) {
     this.db = db;
     this.vapid = vapid;
@@ -35,8 +38,20 @@ export class Agent {
     this.busy = true;
     try {
       const us = this.db.all<{ id: string; tz: string }>('SELECT id, tz FROM user WHERE seen > ?', ms - 60 * 864e5);
-      for (let i = 0; i < us.length; i += 20) await Promise.all(us.slice(i, i + 20).map((u) => this.user(u.id, nowIn(u.tz, ms)).catch((e) => console.error('[agent]', e instanceof Error ? e.message : e))));
+      for (let i = 0; i < us.length; i += 20) await Promise.all(us.slice(i, i + 20).map(async (u) => {
+        // 한 사람의 문제가 다른 사람의 알림을 막지 않게 따로 받는다
+        try {
+          await this.user(u.id, nowIn(u.tz, ms));
+        } catch (e) {
+          oops(e);
+        }
+      }));
       this.db.run('DELETE FROM pair WHERE exp < ?', ms);
+      if (this.swept !== dayOf(nowIn('UTC', ms))) {
+        this.swept = dayOf(nowIn('UTC', ms));
+        this.db.run('DELETE FROM sent WHERE at < ?', addDays(this.swept, -90));
+        this.db.run('DELETE FROM usage WHERE day < ?', addDays(this.swept, -90));
+      }
     } finally {
       this.busy = false;
     }
@@ -53,15 +68,16 @@ export class Agent {
       }
       this.kept.set(uid, day);
     }
-    for (const w of s.watches) if (watchDue(w, now)) void this.look(uid, w.id, now);
-    const sent = this.db.sent(uid, addDays(dayOf(now), -21));
+    for (const w of s.watches) if (watchDue(w, now)) void this.look(uid, w.id, now).catch(oops);
+    const sent = this.db.sent(uid, addDays(dayOf(now), -75));
     const ns = tick(s, sent, now);
     if (!ns.length) return [];
     const subs = this.db.all<Sub>('SELECT endpoint, p256dh, auth FROM sub WHERE uid=?', uid);
     if (!subs.length) return [];
     for (const n of ns) {
       this.db.run('INSERT OR IGNORE INTO sent VALUES(?,?,?,?,?,?)', uid, n.key, now, n.type, n.id ?? null, n.level ?? null);
-      await this.push(subs, n);
+      // 푸시 서버가 잠깐 안 되면 다음 분에 다시 보낸다 (말 걸 시간이 지나면 그만둔다)
+      if (!(await this.push(subs, n)) && this.db.get('SELECT 1 FROM sub WHERE uid=?', uid)) this.db.run('DELETE FROM sent WHERE uid=? AND key=?', uid, n.key);
     }
     return ns;
   }

@@ -44,6 +44,7 @@ function direct(u: URL): Promise<Raw> {
       {
         headers: { 'User-Agent': UA, Accept: 'text/html,text/calendar,*/*;q=0.5', 'Accept-Language': 'ko-KR,ko;q=0.9', 'Accept-Encoding': 'gzip, br' },
         timeout: 12_000,
+        signal: AbortSignal.timeout(30_000),
         lookup: (host, opt, cb) =>
           lookup(host, { ...opt, all: true }, (e, as) => {
             if (e) return cb(e, '', 4);
@@ -64,6 +65,7 @@ function direct(u: URL): Promise<Raw> {
           else parts.push(c);
         });
         s.on('error', no);
+        res.on('error', no);
         s.on('end', () => ok({ status: res.statusCode ?? 0, loc: res.headers.location, type: res.headers['content-type'] ?? '', body: Buffer.concat(parts) }));
       },
     );

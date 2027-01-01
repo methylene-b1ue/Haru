@@ -8,7 +8,7 @@ import { perform } from '../shared/remote.ts';
 import { isCrisis } from '../shared/capture.ts';
 import { writeIcs } from '../shared/ics.ts';
 import { cleanAnswer, cleanBroken, cleanFindings, cleanItems } from '../shared/prompts.ts';
-import type { Db } from './db.ts';
+import { tzOk, type Db } from './db.ts';
 import type { Agent } from './agent.ts';
 import { ai, aiOn, AiError, type Img } from './ai.ts';
 import { pushHostOk, type Sub } from './push.ts';
@@ -17,14 +17,9 @@ import { probe } from './watch.ts';
 type Env = { Variables: { uid: string; tz: string } };
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 const secret = () => randomBytes(24).toString('base64url');
-const Tz = z.string().max(60).refine((t) => {
-  try {
-    new Intl.DateTimeFormat('en', { timeZone: t });
-    return true;
-  } catch {
-    return false;
-  }
-});
+const Tz = z.string().max(60).refine(tzOk);
+/** 한 사람이 쓸 수 있는 저장 공간. 10년을 써도 남는다 */
+const ROOM = 30_000_000;
 const Ent = z.looseObject({ id: z.string().min(1).max(80), u: z.number().finite(), k: z.enum(['task', 'day', 'watch', 'find', 'park', 'memo', 'me', 'live']) });
 
 export function makeApp(db: Db, agent: Agent, o: { invite?: string } = {}) {
@@ -98,6 +93,7 @@ export function makeApp(db: Db, agent: Agent, o: { invite?: string } = {}) {
     const b = z.object({ rev: z.number(), push: z.array(Ent).max(2000) }).parse(await c.req.json());
     const uid = c.get('uid');
     const max = Date.now() + 120_000; // 시계가 앞선 기기가 영원히 이기지 않게
+    if (b.push.length && db.size(uid) > ROOM) return c.json({ error: '저장 공간이 가득 찼어요. 설정에서 내보낸 뒤 오래된 걸 지워주세요.' }, 413);
     if (b.push.length) db.save(uid, b.push.map((e) => ({ ...e, u: Math.min(e.u, max) })) as unknown as Entity[]);
     const rev = db.rev(uid);
     // 서버가 초기화됐으면 클라이언트가 전부 다시 올리게 한다

@@ -5,6 +5,14 @@ import type { Entity, State } from '../shared/types.ts';
 import { apply, emptyState, merge } from '../shared/act.ts';
 import type { Sent } from '../shared/nudge.ts';
 
+export const tzOk = (t: unknown): boolean => {
+  try {
+    return typeof t === 'string' && !!new Intl.DateTimeFormat('en', { timeZone: t });
+  } catch {
+    return false;
+  }
+};
+
 /** 저장소. 사용자 데이터는 전부 이 파일 하나에 있다 (백업 = 파일 복사). */
 export class Db {
   db: DatabaseSync;
@@ -63,10 +71,13 @@ export class Db {
         const json = JSON.stringify(merge(old && (JSON.parse(old.json) as Entity), e));
         if (json === old?.json) continue;
         this.run('INSERT INTO ent VALUES(?,?,?,?) ON CONFLICT(uid,id) DO UPDATE SET rev=excluded.rev, json=excluded.json', uid, e.id, ++rev, json);
-        if (e.k === 'me') this.run('UPDATE user SET tz=? WHERE id=?', e.tz, uid);
+        if (e.k === 'me' && tzOk(e.tz)) this.run('UPDATE user SET tz=? WHERE id=?', e.tz, uid);
       }
       return rev;
     });
+  }
+  size(uid: string): number {
+    return this.get<{ n: number | null }>('SELECT SUM(LENGTH(json)) n FROM ent WHERE uid=?', uid)?.n ?? 0;
   }
   rev(uid: string): number {
     return this.get<{ r: number | null }>('SELECT MAX(rev) r FROM ent WHERE uid=?', uid)?.r ?? 0;
