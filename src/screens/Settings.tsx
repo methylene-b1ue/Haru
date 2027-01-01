@@ -3,9 +3,9 @@ import * as A from '../../shared/act.ts';
 import { uid } from '../../shared/breakdown.ts';
 import { GRADE, WHYS } from '../../shared/why.ts';
 import type { Profile } from '../../shared/types.ts';
-import { act, forget, hasServer, hello, join, sync, toast, useSnap } from '../store.ts';
+import { act, forget, hasServer, hello, join, sync, toast, travel, useSnap } from '../store.ts';
 import { mind } from '../brain.ts';
-import { Btn, Chips, copy, Icon, openSheet, Toggle } from '../ui.tsx';
+import { Btn, canSave, Chips, copy, Icon, openSheet, saveFile, Toggle } from '../ui.tsx';
 import { PushBody } from './sheets.tsx';
 import { flip, HARDS, Hours, ROLES } from './Welcome.tsx';
 
@@ -16,13 +16,7 @@ export function SettingsPage() {
   const [med, setMed] = useState('');
   const [time, setTime] = useState('09:00');
   const [sure, setSure] = useState(false);
-  const save = () => {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify({ haru: 1, at: new Date().toISOString(), data: A.entities(s) }, null, 1)], { type: 'application/json' }));
-    a.download = 'haru.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  };
+  const save = () => saveFile('haru.json', new Blob([JSON.stringify({ haru: 1, at: new Date().toISOString(), data: A.entities(s) }, null, 1)], { type: 'application/json' }));
   const load = async (f?: File) => {
     try {
       const j = JSON.parse(await f!.text()) as { haru: number; data: ReturnType<typeof A.entities> };
@@ -36,6 +30,7 @@ export function SettingsPage() {
   return (
     <div className="page">
       <header className="page-h"><a className="btn icon" href="#now" aria-label="돌아가기"><Icon n="left" /></a><h1>설정</h1></header>
+      {__DEMO__ && <Trial />}
 
       <section>
         <h2>말 걸기</h2>
@@ -90,7 +85,7 @@ export function SettingsPage() {
         {hasServer() && (link === 'none' || link === 'lost') && <Btn className="full" onClick={() => void hello().then(() => join()).then(sync).then(() => toast('연결했어요'), () => toast('연결하지 못했어요'))}>서버에 연결하기</Btn>}
         {hasServer() && <Btn className="full" onClick={() => openSheet({ k: 'pair' })}><Icon n="link" size={20} />다른 기기에서도 쓰기</Btn>}
         {feed && link !== 'lost' && <Btn className="full" onClick={async () => toast((await copy(`${location.origin}/cal/${feed}.ics`)) ? '캘린더 앱의 ‘구독 추가’에 붙여넣으면 돼요' : '복사하지 못했어요')}><Icon n="cal" size={20} />내 캘린더 앱에서 보기</Btn>}
-        <div className="row"><Btn onClick={save}>내보내기</Btn><label className="btn soft">가져오기<input type="file" accept="application/json" hidden onChange={(e) => void load(e.target.files?.[0])} /></label></div>
+        <div className="row">{canSave() && <Btn onClick={() => void save()}>내보내기</Btn>}<label className="btn soft">가져오기<input type="file" accept="application/json" hidden onChange={(e) => void load(e.target.files?.[0])} /></label></div>
         {sure ? (
           <div className="tip"><p>기기와 서버의 모든 기록이 바로 지워지고 되돌릴 수 없어요.</p><div className="row"><Btn look="main" onClick={() => void forget().catch(() => toast('서버에서 지우지 못했어요. 연결을 확인해 주세요'))}>모두 지우기</Btn><Btn onClick={() => setSure(false)}>그만두기</Btn></div></div>
         ) : <Btn look="text" onClick={() => setSure(true)}>모든 기록 지우기</Btn>}
@@ -105,10 +100,31 @@ export function SettingsPage() {
   );
 }
 
+/** 체험판에서만: 하루의 다른 시간을 미리 본다 */
+function Trial() {
+  const { now: t } = useSnap();
+  const [at, set] = useState('0');
+  const go = (k: string) => {
+    set(k);
+    const real = new Date();
+    const m = +k - (real.getHours() * 60 + real.getMinutes());
+    // 밤을 넘기지 않도록 앞으로만 간다
+    travel(k === '0' ? 0 : m < 0 ? m + 1440 : m);
+  };
+  return (
+    <section>
+      <h2>체험판</h2>
+      <p className="note">알림과 게시판 지켜보기는 설치한 앱에서만 움직여요. 대신 시간을 옮겨보면 아침부터 밤까지 미리 볼 수 있어요. 지금은 {t.slice(11)}이에요.</p>
+      <Chips label="시간 옮겨보기"  xs={[{ k: '0', t: '지금' }, { k: '490', t: '아침' }, { k: '800', t: '한낮' }, { k: '1100', t: '해질녘' }, { k: '1385', t: '밤' }]} on={[at]} pick={go} />
+      <div className="row"><claude-share /></div>
+    </section>
+  );
+}
+
 export function WhyPage() {
   return (
     <div className="page why-p">
-      <header className="page-h"><a className="btn icon" href="#settings" aria-label="돌아가기"><Icon n="left" /></a><h1>왜 이렇게 만들었나요?</h1></header>
+      <header className="page-h"><a className="btn icon" href="#setup" aria-label="돌아가기"><Icon n="left" /></a><h1>왜 이렇게 만들었나요?</h1></header>
       <p className="lead">시작하기, 시간 가늠하기, 기억하기가 유난히 어려운 사람들이 있어요. ADHD와 우울을 겪는 사람들의 말과 연구에서 출발했고, 그렇게 만든 방법은 누구에게나 쓸모가 있었어요.</p>
       <p className="note">하루는 의료기기가 아니고 진단이나 치료를 대신하지 않아요. 근거가 약한 것은 약하다고 적었어요.</p>
       {WHYS.map((w) => (

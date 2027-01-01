@@ -59,7 +59,7 @@ function Head() {
       </div>
       <div className="now-hb">
         {sky && <Btn look="icon" aria-label={`마음 날씨 ${SKY[sky].name}, 바꾸기`} onClick={() => openSheet({ k: 'sky' })}><SkyIcon k={sky} size={30} /></Btn>}
-        <a className="btn icon" href="#settings" aria-label="설정"><Icon n="gear" /></a>
+        <a className="btn icon" href="#setup" aria-label="설정"><Icon n="gear" /></a>
       </div>
     </header>
   );

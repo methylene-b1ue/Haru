@@ -69,6 +69,7 @@ export function Welcome({ i, go }: { i: number; go: (n: number) => void }) {
             <h1 className="brand"><Logo />하루</h1>
             <p className="first">해야 할 일을 대신 기억하고, 알아보고, 작게 나눠서 딱 하나씩만 건네는 매니저예요.</p>
             <div className="gos"><Btn look="main" onClick={() => go(1)}>맡겨볼게요</Btn></div>
+            {__DEMO__ && <div className="quiet"><Btn look="text" onClick={() => void import('../demo.ts').then((d) => (d.sample(), (location.hash = '#now')))}>한 달 쓴 모습부터 볼래요</Btn></div>}
             {vapid && <div className="quiet"><Btn look="text" onClick={() => openSheet({ k: 'pair' })}>다른 기기에서 쓰고 있어요</Btn></div>}
           </>
         )}
@@ -97,7 +98,7 @@ export function Welcome({ i, go }: { i: number; go: (n: number) => void }) {
             <p className="first">약속과 약, 진짜 마감은 꼭. 나머지는 하루 {me.budget}번 안에서만 말 걸게요. 대답이 없으면 더 작게 물어보고, 세 번이면 그만해요.</p>
             {invite && <input className="field on-dark" value={code} onChange={(e) => setCode(e.target.value)} placeholder="초대 코드" aria-label="초대 코드" />}
             {err && <p className="err" role="alert">{err}</p>}
-            <div className="gos welcome-push"><PushBody then={() => void done()} /><Btn look="text" onClick={() => void done()}>{get().push === 'on' ? '시작하기' : '알림은 나중에'}</Btn></div>
+            <div className="gos welcome-push"><PushBody then={() => void done()} /><Btn look={__DEMO__ ? 'main' : 'text'} onClick={() => void done()}>{__DEMO__ || get().push === 'on' ? '시작하기' : '알림은 나중에'}</Btn></div>
           </>
         )}
       </section>

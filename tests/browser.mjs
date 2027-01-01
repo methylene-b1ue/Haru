@@ -149,7 +149,7 @@ await T('새로고침해도, 오프라인이어도 그대로다', async () => {
 });
 const d = await device({ viewport: { width: 1280, height: 800 }, hasTouch: false });
 await T('번호 하나로 다른 기기에 같은 하루가 열린다', async () => {
-  await a.goto(U + '#settings');
+  await a.goto(U + '#setup');
   await axe(a, '설정');
   await btn(a, '다른 기기에서도 쓰기').click();
   await btn(a, '연결 번호 만들기').click();
@@ -271,7 +271,7 @@ await T('아주 좁은 화면과 큰 글씨에서도 넘치지 않는다', async
   await btn(n, '비').click();
   for (const size of ['', '125%']) {
     await n.evaluate((v) => (document.documentElement.style.fontSize = v), size);
-    for (const h of ['now', 'day', 'care', 'album', 'settings', 'why']) {
+    for (const h of ['now', 'day', 'care', 'album', 'setup', 'why']) {
       await n.goto(U + '#' + h);
       await n.waitForTimeout(100);
       await axe(n, `320 ${size} ${h}`);
@@ -279,7 +279,7 @@ await T('아주 좁은 화면과 큰 글씨에서도 넘치지 않는다', async
   }
 });
 await T('어두운 화면도 읽힌다', async () => {
-  await d.goto(U + '#settings');
+  await d.goto(U + '#setup');
   await btn(d, '어둡게').click();
   await axe(d, '어두운 설정');
   await d.goto(U + '#care');
@@ -288,7 +288,7 @@ await T('어두운 화면도 읽힌다', async () => {
   await axe(d, '어두운 근거');
 });
 await T('모두 지우면 서버에도 남지 않는다', async () => {
-  await a.goto(U + '#settings');
+  await a.goto(U + '#setup');
   await btn(a, '모든 기록 지우기').click();
   await btn(a, '모두 지우기').click();
   await btn(a, '맡겨볼게요').waitFor();

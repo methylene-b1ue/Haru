@@ -6,6 +6,7 @@ import { isCrisis, makeTask, needsTravel, type Item } from '../../shared/capture
 import { add, clock, when } from '../../shared/time.ts';
 import { act, api, ApiError, get, hasServer, join, now, sync, useSnap } from '../store.ts';
 import { canDictate, cut, deep, dictate, mind, quick, research, shrinkImage, type Answer, type Img } from '../brain.ts';
+import { draft } from '../persist.ts';
 import { Btn, closeSheet, Icon, openSheet, Sheet, swapSheet } from '../ui.tsx';
 import { pickSky, dueSay } from './Now.tsx';
 
@@ -27,7 +28,8 @@ let n = 0;
 
 export function CaptureSheet({ text: init = '', mic }: { text?: string; mic?: boolean }) {
   const { s } = useSnap();
-  const [text, set] = useState(init);
+  const [text, put] = useState(() => init || draft());
+  const set = (t: string) => (put(t), void draft(t));
   const [imgs, setImgs] = useState<Img[]>([]);
   const [outs, setOuts] = useState<Out[]>([]);
   const [busy, setBusy] = useState('');
@@ -111,7 +113,10 @@ export function CaptureSheet({ text: init = '', mic }: { text?: string; mic?: bo
     rec?.();
     const t = text.trim();
     if (!t && !imgs.length) return;
-    if (isCrisis(t)) return swapSheet({ k: 'help' });
+    if (isCrisis(t)) {
+      draft('');
+      return swapSheet({ k: 'help' });
+    }
     const long = imgs.length > 0 || t.length > 90 || t.split('\n').filter((l) => l.trim()).length >= 5;
     setNote('');
     if (mind() && long) {
@@ -144,7 +149,7 @@ export function CaptureSheet({ text: init = '', mic }: { text?: string; mic?: bo
         {imgs.length > 0 && <div className="imgs">{imgs.map((i, k) => <button type="button" key={k} aria-label={`사진 ${k + 1} 빼기`} onClick={() => setImgs(imgs.filter((_, j) => j !== k))}><img alt="" src={`data:${i.type};base64,${i.data}`} /></button>)}</div>}
         <div className="catch-b">
           {canDictate() && <Btn look="icon" aria-pressed={!!rec} aria-label={rec ? '받아쓰기 끝내기' : '말로 맡기기'} onClick={listen}><Icon n="mic" /></Btn>}
-          {mind() && <Btn look="icon" aria-label="사진으로 맡기기" onClick={() => file.current?.click()}><Icon n="cam" /></Btn>}
+          {mind()?.images && <Btn look="icon" aria-label="사진으로 맡기기" onClick={() => file.current?.click()}><Icon n="cam" /></Btn>}
           <input ref={file} type="file" accept="image/*" multiple hidden onChange={async (e) => { const fs = [...(e.target.files ?? [])].slice(0, 3); e.target.value = ''; try { setImgs(await Promise.all(fs.map(shrinkImage))); } catch { setNote('이 사진은 열 수 없어요.'); } }} />
           <Btn look="main" disabled={!!busy || (!text.trim() && !imgs.length)} onClick={() => void send()}>{busy || (any ? '이것도 맡기기' : '맡기기')}</Btn>
         </div>

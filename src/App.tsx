@@ -21,7 +21,7 @@ import { Sheets } from './screens/sheets.tsx';
 
 const useHash = () => useSyncExternalStore((f) => (addEventListener('hashchange', f), () => removeEventListener('hashchange', f)), () => location.hash.slice(1).split('?')[0] || 'now');
 const TABS = [['now', '지금'], ['day', '하루'], ['care', '챙김'], ['album', '그림첩']] as const;
-const PAGES: Record<string, () => React.ReactElement> = { day: DayPage, care: CarePage, album: AlbumPage, settings: SettingsPage, why: WhyPage };
+const PAGES: Record<string, () => React.ReactElement> = { day: DayPage, care: CarePage, album: AlbumPage, setup: SettingsPage, why: WhyPage };
 
 function Banner({ quiet }: { quiet: boolean }) {
   const [n, set] = useState<Nudge | null>(null);
@@ -85,12 +85,12 @@ export function App() {
     if (ready && hash === 'focus' && !focus) location.replace('#now');
   }, [hash, focus, ready]);
 
-  if (!ready) return <div className="boot" aria-busy="true" />;
+  if (!ready) return <p className="boot" aria-busy="true">하루</p>;
   const sun = on && !focus && !page && !night && v.k === 'task' ? { label: `해를 올려 ${v.t.title} 시작하기`, onLift: () => begin(v.t, v.p.one?.id === v.t.id ? v.p.one.size : 'base') } : undefined;
   const Page = page;
   return (
     <>
-      <Stage scene={scene} pose={pose} progress={prog.p} growKey={`${date}:${count}`} live={!page && !sheets.length} sun={sun} onPalette={paint} />
+      <Stage scene={scene} pose={pose} progress={prog.p} growKey={`${date}:${count}`} live={!page && !sheets.length} side={page ? 480 : 0} sun={sun} onPalette={paint} />
       <div className={`shell ${page ? 'paged' : ''} ${focus ? 'focusing' : ''}`}>
         <main className="front" inert={!!page && matchMedia('(max-width: 899px)').matches}>
           {!on ? <Welcome i={step} go={setStep} /> : night ? <Night step={step} setStep={setStep} /> : focus ? <Focus over={prog.over} left={prog.left} /> : <Now v={v} />}

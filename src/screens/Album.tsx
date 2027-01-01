@@ -6,10 +6,25 @@ import { SKY } from '../../shared/plan.ts';
 import { factor, insights } from '../../shared/calibrate.ts';
 import { toast, useSnap } from '../store.ts';
 import { Picture } from '../art/Stage.tsx';
-import { Btn, copy, Icon, openSheet, Sheet } from '../ui.tsx';
+import { Btn, copy, Icon, openSheet, Sheet, canSave, saveFile } from '../ui.tsx';
 import { Glyph } from './Day.tsx';
 
 const firstDay = (s: State, today: string) => [s.me.onboarded?.slice(0, 10), ...Object.keys(s.days)].filter((x): x is string => !!x).sort()[0] ?? today;
+
+function Month({ ym, first, today }: { ym: string; first: string; today: string }) {
+  const { s } = useSnap();
+  const days = Array.from({ length: lastDom(+ym.slice(0, 4), +ym.slice(5)) }, (_, i) => `${ym}-${String(i + 1).padStart(2, '0')}`);
+  return (
+    <div className="grid" role="list">
+      {Array.from({ length: dow(days[0]) }, (_, i) => <span key={'b' + i} aria-hidden />)}
+      {days.map((d) => d >= first && d <= today ? (
+        <button type="button" role="listitem" key={d} className={d === today ? 'today' : ''} aria-label={`${+d.slice(8)}일, ${sayScene(sceneOf(d, s.days[d]))}`} onClick={() => openSheet({ k: 'day', date: d })}>
+          <Picture scene={sceneOf(d, s.days[d])} ratio={1.3} hz={0.58} fg={0.84} /><b>{+d.slice(8)}</b>
+        </button>
+      ) : <span key={d} className="blank"><b>{+d.slice(8)}</b></span>)}
+    </div>
+  );
+}
 
 export function AlbumPage() {
   const { s, now } = useSnap();
@@ -17,10 +32,11 @@ export function AlbumPage() {
   const [ym, setYm] = useState(today.slice(0, 7));
   const first = firstDay(s, today);
   const [y, m] = ym.split('-').map(Number);
-  const days = Array.from({ length: lastDom(y, m) }, (_, i) => `${ym}-${String(i + 1).padStart(2, '0')}`);
-  const shift = (n: number) => setYm(new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7));
+  const shift = (n: number) => setYm(addDays(ym + '-15', n * 30).slice(0, 7));
   const ins = useMemo(() => insights(s), [s]);
-  const painted = days.filter((d) => d >= first && d <= today).length;
+  // 달이 막 바뀌었을 때 그림첩이 텅 비어 보이지 않게, 지난달을 함께 펼쳐둔다
+  const prev = ym === today.slice(0, 7) && +today.slice(8) <= 10 ? addDays(ym + '-01', -1).slice(0, 7) : '';
+  const both = !!prev && prev >= first.slice(0, 7);
   return (
     <div className="page">
       <header className="page-h"><h1>그림첩</h1></header>
@@ -29,15 +45,9 @@ export function AlbumPage() {
         <h2>{y}년 {m}월</h2>
         <Btn look="icon" aria-label="다음 달" disabled={ym >= today.slice(0, 7)} onClick={() => shift(1)}><Icon n="right" /></Btn>
       </div>
-      <div className="grid" role="list">
-        {Array.from({ length: dow(days[0]) }, (_, i) => <span key={'b' + i} aria-hidden />)}
-        {days.map((d) => d >= first && d <= today ? (
-          <button type="button" role="listitem" key={d} className={d === today ? 'today' : ''} aria-label={`${+d.slice(8)}일, ${sayScene(sceneOf(d, s.days[d]))}`} onClick={() => openSheet({ k: 'day', date: d })}>
-            <Picture scene={sceneOf(d, s.days[d])} ratio={1.3} hz={0.58} fg={0.84} /><b>{+d.slice(8)}</b>
-          </button>
-        ) : <span key={d} className="blank"><b>{+d.slice(8)}</b></span>)}
-      </div>
-      <p className="note">{painted > 1 ? '아무것도 못 한 날에도 날씨가 있고 땅이 있어요. 빈 날은 없어요.' : '오늘 첫 장이 그려지고 있어요. 한 일이 생길 때마다 풍경에 하나씩 늘어나요.'}</p>
+      <Month ym={ym} first={first} today={today} />
+      <p className="note">{first < today ? '아무것도 못 한 날에도 날씨가 있고 땅이 있어요. 빈 날은 없어요.' : '오늘 첫 장이 그려지고 있어요. 한 일이 생길 때마다 풍경에 하나씩 늘어나요.'}</p>
+      {both && <section><h2>{+prev.slice(5)}월</h2><Month ym={prev} first={first} today={today} /></section>}
 
       {ins.length > 0 && <section><h2>나에 대해 알게 된 것</h2><ul className="ins">{ins.map((i) => <li key={i.key}><b>{i.text}</b><p>{i.sub}</p></li>)}</ul></section>}
       <section>
@@ -66,16 +76,12 @@ export function DaySheet({ date }: { date: string }) {
     c?.toBlob(async (b) => {
       if (!b) return;
       const f = new File([b], `haru-${date}.png`, { type: 'image/png' });
-      if (navigator.canShare?.({ files: [f] })) return void navigator.share({ files: [f] }).catch(() => {});
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(b);
-      a.download = f.name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      if (!__DEMO__ && navigator.canShare?.({ files: [f] })) return void navigator.share({ files: [f] }).catch(() => {});
+      await saveFile(f.name, b);
     }, 'image/png');
   };
   return (
-    <Sheet title={`${+date.slice(5, 7)}월 ${+date.slice(8)}일 ${weekday(date)}요일`} foot={<Btn onClick={() => void save()}>그림 저장하기</Btn>}>
+    <Sheet title={`${+date.slice(5, 7)}월 ${+date.slice(8)}일 ${weekday(date)}요일`} foot={canSave() && <Btn onClick={() => void save()}>그림 저장하기</Btn>}>
       <Picture scene={sceneOf(date, log)} ratio={1.16} hz={0.56} fg={0.82} className="day-pic" />
       {log?.line && <p className="day-line">{log.line}</p>}
       {log?.sky && <p className="note">마음 날씨는 {SKY[log.sky].name}</p>}

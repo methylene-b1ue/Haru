@@ -17,6 +17,8 @@ interface Props {
   /** 새로 생긴 사물을 자라나게 한다 (바뀔 때마다) */
   growKey?: string;
   live: boolean;
+  /** 넓은 화면에서 오른쪽 종이가 가린 폭(px). 해는 가려지지 않은 쪽에 앉는다 */
+  side?: number;
   sun?: { label: string; onLift: () => void };
   onPalette?: (p: Palette) => void;
 }
@@ -85,7 +87,8 @@ export function Stage(q: Props) {
       }
       const g = geometry(scene, f);
       const wide = L.w > L.h * 1.05;
-      const v = valley(g, wide ? 0.55 : 0.28, wide ? 0.8 : 0.72);
+      const side = wide ? (L.q.side ?? 0) : 0;
+      const v = side ? valley(g, 0.24, clamp(1 - (side + r * 1.3) / L.w, 0.4, 0.8)) : valley(g, wide ? 0.55 : 0.28, wide ? 0.8 : 0.72);
       return { ...fr, m: scene.m, x: v.x, y: v.y - r * (wide ? 0.8 : 1.02) - L.lift * Math.min(150, L.h * 0.16), r };
     };
     const draw = (c: Cur, all: boolean) => {

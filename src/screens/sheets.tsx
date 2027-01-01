@@ -372,6 +372,7 @@ export function PushBody({ then }: { then?: () => void }) {
     }
     setBusy(false);
   };
+  if (__DEMO__) return <p className="note">알림은 설치한 앱에서 와요. 체험판에서는 화면을 열어둔 동안 이 안에서 말을 걸어요.</p>;
   if (push === 'install')
     return (
       <div className="tip">

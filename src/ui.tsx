@@ -192,6 +192,19 @@ export const More = ({ label, children, open = false }: { label: string; childre
     </section>
   );
 };
+/** 파일로 내려받기 */
+type Saver = (name: string, data: Blob) => Promise<boolean>;
+let saver: Saver | null = null;
+export const useSaver = (f: Saver): void => void (saver = f);
+export const canSave = (): boolean => !__DEMO__ || !!saver;
+export async function saveFile(name: string, data: Blob): Promise<void> {
+  if (saver) return void (await saver(name, data));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(data);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
 export const copy = async (t: string): Promise<boolean> => {
   try {
     await navigator.clipboard.writeText(t);

@@ -19,12 +19,16 @@ export interface Answer {
   by: 'ai' | 'rules';
 }
 export interface Mind {
+  /** 사진을 읽을 수 있는가 */
+  images: boolean;
   capture(text: string, imgs: Img[], me: Profile, now: LT): Promise<Item[]>;
   breakdown(title: string, x: { note?: string; why?: string; done?: string[] }, me: Profile, now: LT): Promise<Broken | null>;
-  research(q: string, me: Profile, now: LT): Promise<{ answer: string; findings: Found[] }>;
+  /** 웹을 찾아볼 수 없으면 null */
+  research(q: string, me: Profile, now: LT): Promise<{ answer: string; findings: Found[] } | null>;
   draft(kind: string, about: string, me: Profile, now: LT): Promise<string>;
 }
 const server: Mind = {
+  images: true,
   capture: async (text, images) => (await api<{ items: Item[] }>('/api/me/ai/capture', { text, images }, 'POST', 120_000)).items,
   breakdown: async (title, x) => (await api<{ broken: Broken | null }>('/api/me/ai/breakdown', { title, ...x }, 'POST', 90_000)).broken,
   research: (q) => api('/api/me/ai/research', { q }, 'POST', 300_000),
@@ -66,9 +70,13 @@ export async function research(q: string, s: State, now: LT): Promise<Answer> {
   const near = civicSearch(q, now).map((h): Finding => ({ ...civicFinding(h, now), id: 'c:' + h.key, u: Date.now() }));
   const m = await ready();
   if (m) {
-    const r = await m.research(q, s.me, now);
-    const finds = r.findings.map((f) => asFinding(f, now));
-    return { text: r.answer, finds, links: [], by: 'ai' };
+    try {
+      const r = await m.research(q, s.me, now);
+      if (r) return { text: r.answer, finds: r.findings.map((f) => asFinding(f, now)), links: [], by: 'ai' };
+    } catch (e) {
+      if (!near.length) throw e;
+      return { text: '웹은 지금 확인하지 못했어요. 대신 제가 챙기는 일정 중에 이런 게 있어요.', finds: near, links: [], by: 'rules' };
+    }
   }
   return {
     text: near.length ? '제가 챙기는 일정 중에 이런 게 있어요.' : '이건 제가 직접 찾아볼 수 없어요. 아래에서 바로 확인할 수 있게 열어둘게요.',
@@ -111,8 +119,12 @@ interface Rec extends EventTarget {
   onerror: (e: { error: string }) => void;
 }
 const SR = (globalThis as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }).SpeechRecognition ?? (globalThis as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition;
-export const canDictate = (): boolean => !!SR;
+type Listen = (onText: (t: string) => void, onEnd: (err?: string) => void) => () => void;
+let ears: Listen | null = null;
+export const useEars = (f: Listen): void => void (ears = f);
+export const canDictate = (): boolean => !!ears || (!__DEMO__ && !!SR);
 export function dictate(onText: (t: string) => void, onEnd: (err?: string) => void): () => void {
+  if (ears) return ears(onText, onEnd);
   const r = new SR!();
   r.lang = 'ko-KR';
   r.continuous = true;

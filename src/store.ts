@@ -70,7 +70,14 @@ function save(s: State, list: Entity[]) {
   putEnts(list.flatMap((e) => m.get(e.id) ?? []));
   soon();
 }
-export const now = (): LT => nowIn(snap.s.me.tz);
+/** 체험판에서 아침과 밤을 오가 볼 때만 쓰는 시각 차이(분) */
+let warp = 0;
+export const now = (): LT => nowIn(snap.s.me.tz, Date.now() + warp * 60000);
+export function travel(min: number): void {
+  warp = min;
+  set({ now: now() });
+  daily();
+}
 /** 지금 시각으로 동작을 만들어 실행 */
 export const go = (f: (s: State, now: LT) => Entity | Entity[], msg?: string): void => act(f(snap.s, now()), msg);
 

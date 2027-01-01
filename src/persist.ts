@@ -58,11 +58,23 @@ export function putKv(k: string, v: unknown): void {
     flush();
   }
 }
+/** 적다 만 말. 실수로 닫거나 앱이 꺼져도 남는다 */
+export function draft(t?: string): string {
+  try {
+    if (t === undefined) return localStorage.getItem('haru.draft') ?? '';
+    if (t) localStorage.setItem('haru.draft', t);
+    else localStorage.removeItem('haru.draft');
+  } catch {
+    /* 저장할 곳이 없다 */
+  }
+  return t ?? '';
+}
 export async function wipe(): Promise<void> {
   if (db) {
     const t = db.transaction(['ent', 'kv'], 'readwrite');
     await Promise.all([wrap(t.objectStore('ent').clear()), wrap(t.objectStore('kv').clear())]);
   }
+  draft('');
   mem?.ent.clear();
   mem?.kv.clear();
   try {
