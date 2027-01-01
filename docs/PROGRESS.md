@@ -2,7 +2,7 @@
 
 - [x] 근거 조사 (PubMed 초록 확인)
 - [x] 콘셉트 확정: 조각보
-- [ ] 핵심 로직 + 단위 테스트
+- [x] 핵심 로직 + 단위 테스트 (parser, library, calibrate, depart, engine)
 - [ ] 조각보 렌더러, 디자인 토큰
 - [ ] 화면
 - [ ] PWA / 알림 서버 / 캘린더
