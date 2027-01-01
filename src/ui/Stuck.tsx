@@ -61,6 +61,7 @@ export function Big({ s, night, nav }: { s: State; night: boolean; nav: Nav }) {
   const [thing, setThing] = useState<Thing | null>(g?.thing ?? null)
   const items = s.items.filter((i) => !i.done && !i.drawer).slice(-5).reverse()
   const make = (text: string, item?: string): Thing => ({ id: item ? 'i:' + item : 'x-' + text.slice(0, 20), name: text, ...foldText(text), from: 'bed', gap: 24, weight: 1, item })
+  const cut = () => { if (isRisk(t)) { nav.go({ v: 'crisis' }); return } sfx.fold(); setThing(make(t.trim())) }
   if (thing) {
     const n = thing.steps.length
     return (
@@ -73,9 +74,9 @@ export function Big({ s, night, nav }: { s: State; night: boolean; nav: Nav }) {
   }
   return (
     <Page title="뭐가 커 보여요?" dye="jjok" night={night} onBack={nav.back}
-      foot={<button className="btn" disabled={!t.trim()} onClick={() => { sfx.fold(); setThing(make(t.trim())) }}><Icon n="fold" s={20} />접어 볼게요</button>}>
+      foot={<button className="btn" disabled={!t.trim()} onClick={cut}><Icon n="fold" s={20} />접어 볼게요</button>}>
       <label className="sr" htmlFor="big-t">커 보이는 일</label>
-      <input id="big-t" value={t} onChange={(e) => setT(e.target.value)} placeholder="예: 보고서 쓰기" autoFocus maxLength={60} onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && t.trim() && setThing(make(t.trim()))} />
+      <input id="big-t" value={t} onChange={(e) => setT(e.target.value)} placeholder="예: 보고서 쓰기" autoFocus maxLength={60} onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && t.trim() && cut()} />
       {items.length > 0 && <><h2>바구니에서</h2><div className="chips">{items.map((i) => <button key={i.id} onClick={() => setThing({ ...make(i.text, i.id), steps: i.steps, area: i.area })}>{i.text}</button>)}</div></>}
     </Page>
   )
@@ -187,7 +188,7 @@ export function Already({ s, night, nav, onSewn }: { s: State; night: boolean; n
     const id = addPiece(Date.now(), { thing, area, label, how: 'already' })
     setGot((g) => [...g, { id, label }])
   }
-  const own = () => { const x = t.trim(); if (!x) return; add(x, 'x-' + x.slice(0, 20), foldText(x).area); setT('') }
+  const own = () => { const x = t.trim(); if (!x) return; if (isRisk(x)) { nav.go({ v: 'crisis' }); return } add(x, 'x-' + x.slice(0, 20), foldText(x).area); setT('') }
   const today = peekToday(s, Date.now())?.pieces ?? []
   const n = (l: string) => today.filter((p) => p.label === l).length
   return (

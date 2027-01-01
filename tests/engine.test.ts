@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parse, splitDump } from '../src/engine/parse'
 import { josa, past } from '../src/engine/korean'
 import { area, layCloth } from '../src/engine/cloth'
-import { isRisk } from '../src/engine/risk'
+import { isRisk, withoutRisk } from '../src/engine/risk'
 import { sky, sunPos, sunset } from '../src/engine/sun'
 import { foldText } from '../src/engine/fold'
 import { LIBRARY } from '../src/engine/library'
@@ -82,6 +82,7 @@ describe('조각보', () => {
 })
 
 describe('위험 신호', () => {
+  it('같이 적은 다른 할 일은 남긴다', () => expect(withoutRisk('내일 3시 치과\n죽고 싶다\n우유 사기')).toBe('내일 3시 치과\n우유 사기'))
   it.each(['죽고 싶다', '그냥 사라지고 싶어', '살기 싫다', '없어졌으면 좋겠다', '자해 충동'])('알아본다: %s', (x) => expect(isRisk(x)).toBe(true))
   it.each(['배고파 죽겠다', '피곤해 죽을 것 같아', '빨리 끝내고 싶다', '목요일 회의', '살 것 적기', '생일 선물'])('넘긴다: %s', (x) => expect(isRisk(x)).toBe(false))
 })
@@ -219,5 +220,38 @@ describe('물감과 글자', () => {
       expect(contrast(v['--dye'], v['--on']), `${d} ${n} 바탕`).toBeGreaterThanOrEqual(4.5)
       expect(contrast(v['--dye-soft'], v['--on']), `${d} ${n} 보조`).toBeGreaterThanOrEqual(4.5)
     }
+  })
+})
+
+describe('두 기기의 기록', async () => {
+  const { merge, settle } = await import('../src/engine/merge')
+  const { split, join } = await import('../src/ui/host')
+  const { blank } = await import('../src/engine/store')
+  const piece = (id: string, at: number) => ({ id, at, thing: 'water', area: 'eat' as const, label: '물', how: 'did' as const })
+  const day = (key: string, last: number, ps: ReturnType<typeof piece>[], x = {}) => ({ key, opened: last, last, thread: null, posture: null, pieces: ps, skips: {}, ...x })
+  const A = { ...blank(1000), saved: 200, days: { '2027-01-05': day('2027-01-05', 5, [piece('a', 1), piece('b', 3)], { note: '맑음' }) } }
+  const B = { ...blank(900), saved: 300, days: { '2027-01-05': day('2027-01-05', 9, [piece('b', 3), piece('c', 2)]), '2027-01-06': day('2027-01-06', 9, []) } }
+  it('양쪽의 조각을 모두 남기고 겹친 것은 하나로 둔다', () => {
+    const m = merge(A, B)
+    expect(m.days['2027-01-05'].pieces.map((p) => p.id)).toEqual(['a', 'c', 'b'])
+    expect(m.days['2027-01-05'].note).toBe('맑음')
+    expect(Object.keys(m.days)).toHaveLength(2)
+    expect(m.saved).toBe(300)
+    expect(m.created).toBe(900)
+  })
+  it('한쪽만 바뀌었으면 그쪽을 그대로 쓴다. 지운 것이 되살아나지 않는다', () => {
+    expect(settle(A, B, 200)).toBe(B)
+    expect(settle(B, A, 200)).toBe(B)
+    expect(settle(null, A, 0)).toBe(A)
+    expect(settle(A, null, 0)).toBe(A)
+    expect(settle(A, B, 100)).not.toBe(A)
+  })
+  it('달마다 나눠 담았다가 그대로 되돌린다', () => {
+    const s = { ...B, days: { ...B.days, '2026-12-31': day('2026-12-31', 1, [piece('z', 1)]) } }
+    const docs = split(s)
+    expect([...docs.keys()]).toEqual(['items', 'm-2027-01', 'm-2026-12', 'core'])
+    const back = join([...docs].map(([id, d]) => ({ id, data: JSON.parse(JSON.stringify(d)) as Record<string, unknown> })))!
+    expect(JSON.parse(JSON.stringify(back))).toEqual(JSON.parse(JSON.stringify(s)))
+    expect(join([{ id: 'm-2027-01', data: { days: {} } }])).toBeNull()
   })
 })

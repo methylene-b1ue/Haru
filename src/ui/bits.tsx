@@ -29,6 +29,7 @@ const I: Record<string, ReactNode> = {
   mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></>,
   share: <><path d="M12 15V4M8 7.5L12 3.5l4 4" /><path d="M5 12v8h14v-8" /></>,
   phone: <path d="M6 3h3.2l1.6 4.4-2 1.6a12 12 0 0 0 6.2 6.2l1.6-2L21 14.8V18a3 3 0 0 1-3.2 3A16 16 0 0 1 3 6.2 3 3 0 0 1 6 3z" />,
+  text: <><path d="M4 5h16v11H11l-4.500 4V16H4z" /><path d="M8 9.500h8M8 12.500h5" /></>,
   check: <path d="M5 12.5l4.5 4.5L19 7" />,
   next: <path d="M10 5l7 7-7 7" />,
   plus: <path d="M12 5v14M5 12h14" />,

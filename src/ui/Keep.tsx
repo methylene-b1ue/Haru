@@ -4,9 +4,10 @@ import { begin, capture, doneKnot, editItem, removeItem, removeKnot, saveKnot, s
 import { itemThing, occurrence } from '../engine/suggest'
 import { clock, dateLabel, dayKey, fromLocal, local, span } from '../engine/time'
 import { toICS } from '../engine/ics'
-import { isRisk } from '../engine/risk'
+import { isRisk, withoutRisk } from '../engine/risk'
 import { DYES } from '../engine/dyes'
 import { Icon, Page, saver, type Nav } from './bits'
+import { host } from './host'
 import { sfx } from './sound'
 import { pushState, togglePush } from './push'
 
@@ -27,7 +28,7 @@ export function Catch({ s, night, nav, text = '' }: { s: State; night: boolean; 
   const rec = useRef<Rec | null>(null)
   const put = () => {
     if (!t.trim()) return
-    if (isRisk(t)) { nav.go({ v: 'crisis' }); return }
+    if (isRisk(t)) { capture(withoutRisk(t), Date.now()); setT(''); nav.go({ v: 'crisis' }); return }
     sfx.fold()
     setGot([...capture(t, Date.now()), ...got]); setT('')
   }
@@ -47,7 +48,7 @@ export function Catch({ s, night, nav, text = '' }: { s: State; night: boolean; 
       foot={got.length > 0 && !t.trim() ? <button className="btn" onClick={nav.back}>다 꺼냈어요</button> : <button className="btn" onClick={put} disabled={!t.trim()}>꺼내 놓기</button>}>
       <label className="sr" htmlFor="dump">머릿속에 있는 것</label>
       <div className="pad"><textarea id="dump" rows={5} value={t} autoFocus onChange={(e) => setT(e.target.value)} placeholder={'내일 3시 치과\n금요일까지 세금\n엄마한테 답장'} />
-        {Speech && <button className={'mic' + (hear ? ' on' : '')} onClick={talk} aria-pressed={hear}><Icon n="mic" s={20} />{hear ? '듣고 있어요' : '말로 하기'}</button>}</div>
+        {Speech && host.speech && <button className={'mic' + (hear ? ' on' : '')} onClick={talk} aria-pressed={hear}><Icon n="mic" s={20} />{hear ? '듣고 있어요' : '말로 하기'}</button>}</div>
       {got.length > 0 && <ul className="rows" aria-live="polite">{got.map((c) => (
         <li key={c.id}><div><b>{c.text}</b><span>{c.kind === 'knot' ? `${whenText(c)}에 묶어 뒀어요` : c.due ? `${whenText(c)}, 때가 되면 꺼내 줄게요` : '바구니에 넣어 뒀어요'}</span></div>
           <button className="text" onClick={() => { if (c.kind === 'knot') nav.go({ v: 'knot', id: c.id }); else { removeItem(c.id); setGot(got.filter((x) => x.id !== c.id)) } }}>{c.kind === 'knot' ? '고치기' : '빼기'}</button></li>
@@ -99,7 +100,7 @@ export function Knots({ s, night, nav }: { s: State; night: boolean; nav: Nav })
   }
   return (
     <Page title="약과 약속" lead="때가 정해진 일만 여기에 묶어 둬요." dye="somok" night={night} onBack={nav.back}
-      foot={s.knots.length ? <button className="btn" onClick={async () => { const ok = await saver.save('haru.ics', new Blob([toICS([...meds, ...appts], new Date())], { type: 'text/calendar' })); if (ok) setMsg('받은 파일을 열면 폰 달력에 알람까지 들어가요.') }}>폰 달력에 알람 넣기</button> : undefined}>
+      foot={s.knots.length && host.files ? <button className="btn" onClick={async () => { const ok = await saver.save('haru.ics', new Blob([toICS([...meds, ...appts], new Date())], { type: 'text/calendar' })); if (ok) setMsg('받은 파일을 열면 폰 달력에 알람까지 들어가요.') }}>폰 달력에 알람 넣기</button> : undefined}>
       <h2>매일</h2>
       <ul className="rows">{meds.map((k) => {
         const at = k.done[key]

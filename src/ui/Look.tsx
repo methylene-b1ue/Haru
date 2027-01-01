@@ -4,14 +4,15 @@ import { peekToday, closeDay, capture, removePiece, reopenDay } from '../engine/
 import { clock, dateLabel, dayKey, keyToDate } from '../engine/time'
 import { story } from '../engine/letter'
 import { past } from '../engine/korean'
-import { isRisk } from '../engine/risk'
+import { isRisk, withoutRisk } from '../engine/risk'
 import type { Sky } from '../engine/sun'
 import { NOON } from '../engine/render'
 import { DYES } from '../engine/dyes'
 import { Cloth, Swatch, clothImage } from './Cloth'
 import { Icon, Page, saver, type Nav } from './bits'
 import { calmMotion, useAwake } from './hooks'
-import { allowMotion, faceDown, watchTilt } from './sensors'
+import { allowMotion, canTilt, faceDown, watchTilt } from './sensors'
+import { host } from './host'
 import { sfx } from './sound'
 import { useEffect } from 'react'
 
@@ -32,7 +33,7 @@ export function DayView({ s, k, sky, night, nav }: { s: State; k?: string; sky: 
   return (
     <main className="dayview">
       <div className="dayview-c"><Cloth day={d} light={light} focus={f} onPick={setF} label={`${dateLabel(key)}의 조각보, ${ps.length}조각`} />
-        <div className="bar"><button className="tag sq" aria-label="뒤로" onClick={nav.back}><Icon n="back" /></button><button className="tag" onClick={shareDay(d, light)}><Icon n="share" s={18} />간직하기</button></div>
+        <div className="bar"><button className="tag sq" aria-label="뒤로" onClick={nav.back}><Icon n="back" /></button>{host.files && <button className="tag" onClick={shareDay(d, light)}><Icon n="share" s={18} />간직하기</button>}</div>
         {p && <div className="pick" role="status"><b>{p.how === 'bit' ? p.label : past(p.label)}</b><span>{clock(p.at)}</span></div>}
       </div>
       <section className="dayview-b">
@@ -95,7 +96,7 @@ export function Night({ s, sky, night, nav }: { s: State; sky: Sky; night: boole
   )
   if (i === 1) return (
     <Page title="내일의 나에게 넘길 것" lead="구체적으로 적을수록 머리가 빨리 놓아줘요. 없으면 그냥 넘어가요." dye="podo" night={night} onBack={() => setI(0)}
-      foot={<button className="btn" onClick={() => { if (isRisk(t)) { nav.go({ v: 'crisis' }); return } if (t.trim()) capture(t, Date.now()); setI(2) }}>{t.trim() ? '넘겼어요' : '없어요'}</button>}>
+      foot={<button className="btn" onClick={() => { if (isRisk(t)) { capture(withoutRisk(t), Date.now()); nav.go({ v: 'crisis' }); return } if (t.trim()) capture(t, Date.now()); setI(2) }}>{t.trim() ? '넘겼어요' : '없어요'}</button>}>
       <label className="sr" htmlFor="n-dump">내일 할 일</label><textarea id="n-dump" rows={6} value={t} onChange={(e) => setT(e.target.value)} placeholder={'내일 오전에 병원 예약 전화\n빨래 개기'} />
     </Page>
   )
@@ -104,7 +105,7 @@ export function Night({ s, sky, night, nav }: { s: State; sky: Sky; night: boole
     const text = f < 0 ? own.trim() : c.t
     return (
       <Page title="내일 눈을 뜨면, 이것부터" lead="하나만 정해 두면 아침에 고민할 일이 없어요." dye="podo" night={night} onBack={() => setI(1)}
-        foot={<button className="btn" disabled={!text} onClick={() => { closeDay(Date.now(), { text, thing: f < 0 ? undefined : c.thing }, note); sfx.close(); setI(3) }}>오늘을 맺을게요</button>}>
+        foot={<button className="btn" disabled={!text} onClick={() => { if (isRisk(own)) { nav.go({ v: 'crisis' }); return } closeDay(Date.now(), { text, thing: f < 0 ? undefined : c.thing }, note); sfx.close(); setI(3) }}>오늘을 맺을게요</button>}>
         <div className="chips big" role="group" aria-label="내일의 첫 조각">{FIRSTS.map((x, j) => <button key={x.t} aria-pressed={f === j} onClick={() => setF(j)}>{x.t}</button>)}</div>
         <label className="sr" htmlFor="n-own">직접 적기</label><input id="n-own" value={own} onChange={(e) => { setOwn(e.target.value); setF(e.target.value.trim() ? -1 : 0) }} placeholder="다른 것으로 할래요" maxLength={30} />
         {f >= 0 && <p className="note">{c.tip}</p>}
@@ -115,7 +116,7 @@ export function Night({ s, sky, night, nav }: { s: State; sky: Sky; night: boole
 }
 function GoodNight({ nav }: { nav: Nav }) {
   const [down, setDown] = useState(false)
-  const [can, setCan] = useState(typeof DeviceOrientationEvent !== 'undefined' && 'ontouchstart' in window)
+  const [can, setCan] = useState(canTilt)
   useAwake(false)
   useEffect(() => { if (!can) return; return watchTilt((u) => setDown(faceDown(u))) }, [can])
   return (

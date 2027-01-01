@@ -1,3 +1,5 @@
+import { splitDump } from './parse'
+
 /** 위험을 말하는 문장인지 본다. "배고파 죽겠다" 같은 관용구는 넘긴다. 놓치는 것보다 한 번 더 묻는 쪽을 택한다. */
 const RISK = [
   /죽고\s*싶/, /죽어\s*버리/, /죽는\s*게\s*(나|낫)/, /죽(을|었으면)\s*(까|좋겠)/, /자살/, /자해/, /(사라지|없어지)고\s*싶/,
@@ -5,3 +7,5 @@ const RISK = [
   /손목\s*(을\s*)?(긋|그어|그었)/, /(삶|인생|생)\s*(을\s*)?(끝|마감|포기)/, /태어나지\s*(말|않)/,
 ]
 export const isRisk = (x: string) => RISK.some((r) => r.test(x))
+/** 함께 적은 다른 할 일은 잃지 않게, 위험한 줄만 빼고 돌려준다. */
+export const withoutRisk = (x: string) => splitDump(x).filter((l) => !isRisk(l)).join('\n')

@@ -6,6 +6,8 @@ import { GRADE, REFS, STRATEGIES, byStrategy, type Strategy } from '../engine/ev
 import { addNote, addPhq, heal, removeNote, replaceAll, setSafety, setSet, wipe } from '../engine/store'
 import { HOUR, clock, dateLabel, dayKey } from '../engine/time'
 import { Icon, Page, copy, saver, type Nav } from './bits'
+import { isRisk } from '../engine/risk'
+import { host } from './host'
 import { sfx } from './sound'
 
 export function Menu({ night, nav, s }: { night: boolean; nav: Nav; s: State }) {
@@ -67,9 +69,9 @@ export function Visit({ s, night, nav }: { s: State; night: boolean; nav: Nav })
   ].filter(Boolean).join('\n')
   return (
     <Page title="진료 메모" lead="3분 안에 다 말하지 않아도 되게, 미리 적어 두는 곳이에요." dye="ok" night={night} onBack={nav.back} className="wide visit"
-      foot={<div className="pair"><button className="btn" onClick={async () => setMsg((await copy(text())) ? '글로 복사했어요.' : '복사하지 못했어요.')}>글로 복사</button>{self === top && <button className="btn line" onClick={() => print()}>인쇄하기</button>}</div>}>
+      foot={<div className="pair"><button className="btn" onClick={async () => setMsg((await copy(text())) ? '글로 복사했어요.' : '복사하지 못했어요.')}>글로 복사</button>{host.print && self === top && <button className="btn line" onClick={() => print()}>인쇄하기</button>}</div>}>
       <section className="noprint"><label className="h" htmlFor="v-note">의사에게 하고 싶은 말</label>
-        <form className="inline" onSubmit={(e) => { e.preventDefault(); if (t.trim()) { addNote(t.trim(), Date.now()); setT(''); sfx.tap() } }}><input id="v-note" value={t} onChange={(e) => setT(e.target.value)} placeholder="예: 약 먹고 오후에 입이 말라요" maxLength={140} /><button className="btn sm" disabled={!t.trim()}>적기</button></form></section>
+        <form className="inline" onSubmit={(e) => { e.preventDefault(); if (t.trim()) { addNote(t.trim(), Date.now()); setT(''); sfx.tap(); if (isRisk(t)) nav.go({ v: 'crisis' }) } }}><input id="v-note" value={t} onChange={(e) => setT(e.target.value)} placeholder="예: 약 먹고 오후에 입이 말라요" maxLength={140} /><button className="btn sm" disabled={!t.trim()}>적기</button></form></section>
       {s.notes.length > 0 && <ul className="rows">{s.notes.map((x) => <li key={x.id}><div><b>{x.text}</b><span>{dateLabel(dayKey(x.at))}</span></div><button className="text noprint" onClick={() => removeNote(x.id)}>지우기</button></li>)}</ul>}
 
       <div className="seg noprint" role="group" aria-label="기간">{[14, 28].map((x) => <button key={x} aria-pressed={n === x} onClick={() => setN(x)}>최근 {x / 7}주</button>)}</div>
@@ -120,6 +122,7 @@ export function Phq9({ night, nav }: { night: boolean; nav: Nav }) {
 
 const LINES: [string, string, string][] = [
   ['109', '자살예방상담전화', '24시간, 이름을 말하지 않아도 돼요'],
+  ['sms', '109로 문자 보내기', '전화가 어려우면 글로 해도 돼요. 똑같이 24시간이에요'],
   ['1577-0199', '정신건강위기상담전화', '24시간, 가까운 정신건강복지센터로 이어져요'],
   ['119', '긴급', '지금 다쳤거나, 바로 도움이 필요할 때'],
 ]
@@ -137,8 +140,9 @@ export function Crisis({ s, night, nav }: { s: State; night: boolean; nav: Nav }
   ]
   return (
     <Page title="지금 혼자 있지 않아도 돼요" lead="죽고 싶은 마음은 지나가기도 해요. 지나갈 때까지 같이 있어 줄 사람과 연결될 수 있어요." dye="somok" night={night} onBack={nav.back}>
-      <ul className="calls">{LINES.map(([n, t, e]) => <li key={n}><a href={'tel:' + n.replace(/-/g, '')}><Icon n="phone" /><div><b>{n}</b><span>{t}</span><small>{e}</small></div></a></li>)}</ul>
-      <p className="note">전화가 어려우면 ‘마들랜’에서 글로도 상담할 수 있어요. 스스로 다치게 할 만한 물건이 가까이 있다면, 손이 닿지 않는 곳으로 옮기거나 다른 방으로 가세요.</p>
+      <ul className="calls">{LINES.map(([n, t, e]) => n === 'sms' ? <li key={n}><a href="sms:109"><Icon n="text" /><div><b className="t">{t}</b><small>{e}</small></div></a></li>
+        : <li key={n}><a href={'tel:' + n.replace(/-/g, '')}><Icon n="phone" /><div><b>{n}</b><span>{t}</span><small>{e}</small></div></a></li>)}</ul>
+      <p className="note">카카오톡이 편하면 <a href="https://www.129.go.kr/etc/madlan" target="_blank" rel="noreferrer">마들랜</a>에서 이야기할 수 있어요. 스스로 다치게 할 만한 물건이 가까이 있다면, 손이 닿지 않는 곳으로 옮기거나 다른 방으로 가세요.</p>
       <h2>내가 적어 둔 계획</h2>
       {edit ? <>{Q.map(([k, l, p]) => <div className="fields" key={k}><label htmlFor={'sf-' + k}>{l}</label><textarea id={'sf-' + k} rows={2} value={d[k]} placeholder={p} onChange={(e) => setD({ ...d, [k]: e.target.value })} /></div>)}<button className="btn" onClick={() => { setSafety(d); setEdit(false) }}>적어 두기</button></>
         : <>{has ? <dl className="plan">{Q.filter(([k]) => x[k]).map(([k, l]) => <div key={k}><dt>{l}</dt><dd>{x[k]}</dd></div>)}</dl> : <p className="note">괜찮은 날에 미리 적어 두면, 힘든 날의 내가 볼 수 있어요. 가능하면 의사나 상담사와 함께 적으세요.</p>}
@@ -182,7 +186,7 @@ export function Setup({ s, night, nav }: { s: State; night: boolean; nav: Nav })
       <div className="fields"><label htmlFor="ds">하루가 바뀌는 때</label><select id="ds" value={s.set.dayStart} onChange={(e) => setSet({ dayStart: +e.target.value })}>{[3, 4, 5, 6, 7, 8].map((h) => <option key={h} value={h}>아침 {h}시</option>)}</select></div>
       <h2>나에게 맞지 않는 일</h2><p className="note">끄면 다시 권하지 않아요.</p>
       <div className="chips">{LIBRARY.map((t) => { const on = !s.set.hidden.includes(t.id); return <button key={t.id} aria-pressed={on} className={on ? 'on' : ''} onClick={() => setSet({ hidden: on ? [...s.set.hidden, t.id] : s.set.hidden.filter((x) => x !== t.id) })}>{t.name}</button> })}</div>
-      <h2>내 기록</h2><p className="note">모든 기록은 이 기기 안에 있어요. 폰을 바꾸거나 브라우저 기록을 지우기 전에 파일로 옮겨 두세요.</p>
+      <h2>내 기록</h2><p className="note">{host.place === 'device' ? '모든 기록은 이 기기 안에 있어요. 폰을 바꾸거나 브라우저 기록을 지우기 전에 파일로 옮겨 두세요.' : '기록은 내 Claude 계정의 비공개 공간에 저장돼요. 다른 기기에서 열어도 이어지고, 이 페이지를 함께 보는 사람에게도 보이지 않아요.'}</p>
       <div className="pair"><button className="btn sm line" onClick={async () => { if (await saver.save(`haru-${dayKey(Date.now())}.json`, new Blob([JSON.stringify(s)], { type: 'application/json' }))) setMsg('파일로 옮겼어요.') }}>파일로 옮기기</button>
         <button className="btn sm line" onClick={() => f.current?.click()}>파일에서 가져오기</button></div>
       <input ref={f} type="file" id="import" accept="application/json,.json" hidden onChange={async (e) => { const x = e.target.files?.[0]; e.target.value = ''; if (!x) return; try { const h = heal(JSON.parse(await x.text())); if (!h) throw 0; replaceAll(h); setMsg('기록을 가져왔어요.') } catch { setMsg('하루에서 만든 파일이 아니에요. 지금 기록은 그대로예요.') } }} />

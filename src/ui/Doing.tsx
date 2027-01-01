@@ -6,7 +6,7 @@ import { WAKE } from '../engine/library'
 import { nextStand, occurrence } from '../engine/suggest'
 import { Icon, Scene, dyeVars, say, type Nav } from './bits'
 import { calmMotion, useAwake } from './hooks'
-import { allowMotion, faceDown, uprightness, watchTilt } from './sensors'
+import { allowMotion, canTilt, faceDown, uprightness, watchTilt } from './sensors'
 import { setNoise, sfx } from './sound'
 import type { Sewn } from './Home'
 
@@ -71,7 +71,7 @@ export function Doing({ s, night, nav, onSewn }: { s: State; night: boolean; nav
         <div className="tools">
           <button aria-pressed={a.mode === 'together'} onClick={() => setMode(a.mode === 'together' ? 'plain' : 'together')}>같이 하기</button>
           <button aria-pressed={rain} onClick={() => setRain(!rain)}>빗소리</button>
-          {typeof DeviceOrientationEvent !== 'undefined' && 'ontouchstart' in window && <button aria-pressed={flip !== 'off'} onClick={async () => { if (flip !== 'off') setFlip('off'); else if (await allowMotion()) setFlip('ready') }}>폰 엎어 두기</button>}
+          {canTilt() && <button aria-pressed={flip !== 'off'} onClick={async () => { if (flip !== 'off') setFlip('off'); else if (await allowMotion()) setFlip('ready') }}>폰 엎어 두기</button>}
         </div>
         <div className="tools">
           <button onClick={() => nav.go({ v: 'stuck' })}>막혔어요</button>
@@ -193,8 +193,8 @@ function Rise({ night, onDone, onStop }: { night: boolean; onDone: () => void; o
         <p>{p >= 0.99 ? '오늘의 해는 방금 떴어요.' : mode === 'tilt' ? '폰을 든 채로요. 일어나는 만큼 해가 떠요.' : '앉으면서 화면을 위로 밀어요. 미는 만큼 해가 떠요.'}</p>
       </div>
       <div className="rise-f">
-        {mode === 'ask' && 'ontouchstart' in window && <button className="btn" onClick={async () => setMode((await allowMotion()) ? 'tilt' : 'drag')}>몸으로 해 띄우기</button>}
-        <button className={mode === 'ask' && 'ontouchstart' in window ? 'text center' : 'btn'} onClick={() => up(1)}>앉았어요</button>
+        {mode === 'ask' && canTilt() && <button className="btn" onClick={async () => setMode((await allowMotion()) ? 'tilt' : 'drag')}>몸으로 해 띄우기</button>}
+        <button className={mode === 'ask' && canTilt() ? 'text center' : 'btn'} onClick={() => up(1)}>앉았어요</button>
       </div>
     </main>
   )

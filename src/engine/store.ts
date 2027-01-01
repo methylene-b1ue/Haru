@@ -3,7 +3,7 @@ import type { Active, Area, Day, Item, Knot, Piece, Posture, Settings, State, Th
 import { foldText } from './fold'
 import { parse, splitDump } from './parse'
 import { HOUR, MIN, dayKey } from './time'
-import { getRemote, idbGet, idbSet } from './persist'
+import { idbGet, idbSet } from './persist'
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
 const DEFAULTS: Settings = { sound: true, haptic: true, calm: false, big: false, dayStart: 5, lat: 37.57, lon: 126.98, hidden: [], push: false, asked: {} }
@@ -16,19 +16,24 @@ let ready = false
 const subs = new Set<() => void>()
 const past: State[] = []
 let timer: ReturnType<typeof setTimeout> | undefined
-let savedAt = 0
+/** 사람이 마지막으로 무언가를 바꾼 때. 앱을 열기만 한 것은 치지 않는다. */
+let acted = 0
+/** 기기 밖에도 사본을 둘 때 끼운다(비공개 페이지). 기본은 없음. */
+let mirror: ((s: State, now: boolean) => void) | null = null
+export const setMirror = (f: typeof mirror) => { mirror = f; if (ready) save() }
 
 function save() {
   clearTimeout(timer)
   timer = setTimeout(flush, 120)
 }
+export const snapshot = (): State => ({ ...state, saved: acted || undefined })
 export function flush() {
   clearTimeout(timer)
   if (!ready) return
-  const snap: State = { ...state, saved: (savedAt = Date.now()) }
+  const snap = snapshot()
   void idbSet('state', snap)
   try { localStorage.setItem('haru', JSON.stringify(snap)) } catch { /* 저장 공간이 없으면 IndexedDB만 쓴다 */ }
-  void getRemote()?.save(snap)
+  mirror?.(snap, document.hidden)
 }
 /** 저장된 값이 예전 모양이거나 일부가 비어 있어도 열리게 한다. */
 export function heal(x: unknown): State | null {
@@ -42,25 +47,26 @@ export function heal(x: unknown): State | null {
   return out
 }
 
-export async function load(): Promise<void> {
+export async function load(open = true): Promise<State | null> {
   // 급히 닫으면 두 저장소가 어긋날 수 있다. 가장 나중에 저장된 것을 연다.
   const all: (State | null)[] = []
   try { all.push(heal(await idbGet('state'))) } catch { /* 다른 저장소를 본다 */ }
   all.push(local())
-  try { const r = getRemote(); if (r) all.push(heal(await r.load())) } catch { /* 기기 저장분으로 연다 */ }
   const got = all.filter((x): x is State => !!x).sort((a, b) => when(b) - when(a))[0]
-  if (got) savedAt = got.saved ?? 0
-  if (got) state = got
-  ready = true
-  subs.forEach((f) => f())
+  if (got) { state = got; acted = got.saved ?? 0 }
+  if (open) settled()
+  return got ?? null
 }
+export function settled() { ready = true; subs.forEach((f) => f()) }
+/** 다른 곳에서 온 기록으로 바꾼다. */
+export function adopt(s: State) { state = s; acted = s.saved ?? 0; past.length = 0; subs.forEach((f) => f()); if (ready) save() }
 const when = (s: State) => s.saved ?? Math.max(s.created, ...Object.values(s.days).map((d) => d.last))
 function local(): State | null { try { return heal(JSON.parse(localStorage.getItem('haru') ?? 'null')) } catch { return null } }
 /** 다른 탭에서 바뀐 것이 있으면 따라간다. 두 탭이 서로의 기록을 덮어쓰지 않도록. */
 export function catchUp() {
   if (!ready) return
   const l = local()
-  if (l && (l.saved ?? 0) > savedAt) { savedAt = l.saved ?? 0; state = l; subs.forEach((f) => f()) }
+  if (l && (l.saved ?? 0) > acted) { acted = l.saved ?? 0; state = l; subs.forEach((f) => f()) }
 }
 
 export const get = () => state
@@ -69,8 +75,9 @@ const sub = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
 export const useHaru = () => useSyncExternalStore(sub, get)
 export const useReady = () => useSyncExternalStore(sub, isReady)
 
-function mut(f: (s: State) => void, undoable = false) {
+function mut(f: (s: State) => void, undoable = false, quiet = false) {
   const next = structuredClone(state)
+  if (!quiet) acted = Date.now()
   f(next)
   if (undoable) { past.push(state); if (past.length > 12) past.shift() }
   state = next
@@ -81,11 +88,12 @@ export function undo(): boolean {
   const p = past.pop()
   if (!p) return false
   state = p
+  acted = Date.now()
   subs.forEach((g) => g())
   save()
   return true
 }
-export function replaceAll(s: State) { past.push(state); state = s; subs.forEach((g) => g()); save() }
+export function replaceAll(s: State) { past.push(state); state = s; acted = Date.now(); subs.forEach((g) => g()); save() }
 
 /* ── 하루 ─────────────────────────────── */
 const today = (s: State, now: number): Day => {
@@ -107,7 +115,7 @@ export function openDay(now: number) {
     // 2주 넘게 손대지 않은 일은 서랍에 넣는다. 날짜가 있는 일은 남긴다.
     for (const i of s.items) if (!i.done && !i.drawer && now - i.touched > 14 * 24 * HOUR && (!i.due || i.due < d.key)) i.drawer = true
     if (s.active && now - s.active.started > 8 * HOUR) s.active = null
-  })
+  }, false, true)
 }
 export const setPosture = (now: number, p: Posture) => mut((s) => { const d = today(s, now); d.posture = p; d.last = now })
 export const setThread = (now: number, t: 1 | 2 | 3) => mut((s) => { const d = today(s, now); d.thread = t; d.last = now })
@@ -199,5 +207,5 @@ export const addKind = (voice: string, reply: string, now: number) => mut((s) =>
 export const setSafety = (x: State['safety']) => mut((s) => { s.safety = x })
 export const setSet = (x: Partial<Settings>) => mut((s) => { Object.assign(s.set, x) })
 export const asked = (k: string, now: number) => mut((s) => { s.set.asked[k] = now })
-export const wipe = () => { past.length = 0; state = blank(); subs.forEach((f) => f()); flush() }
+export const wipe = () => { past.length = 0; state = blank(); acted = Date.now(); subs.forEach((f) => f()); flush() }
 export const areaOf = (t: Thing): Area => t.area

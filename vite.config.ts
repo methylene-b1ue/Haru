@@ -23,9 +23,15 @@ const worker = (): Plugin => ({
   } },
 })
 
+/** 한 파일 판에는 딸린 파일이 없다. 주소를 지우고 찾기용 설명을 넣는다. */
+const alone = (): Plugin => ({
+  name: 'haru-alone', transformIndexHtml: { order: 'pre', handler: (h) => h.replace(/\s*<link rel="(manifest|icon|apple-touch-icon)"[^>]*>/g, '').replace('</title>', `</title>
+    <meta name="claude:search" content="하루: 지금 할 일 하나만 보여 주고, 너무 크면 천처럼 접어 작게 만드는 하루 돌봄 앱. 해낸 일은 조각보 한 장에 꿰매진다. Korean daily companion and gentle task app styled as a jogakbo patchwork cloth in natural-dye colours, with one task at a time, foldable tasks, a wake-up flow and an evening close." />`) },
+})
+
 export default defineConfig({
   base: './', // 어느 하위 경로에 올려도 열린다
   define: { __SINGLE__: JSON.stringify(single) },
-  plugins: [react(), ...(single ? [viteSingleFile()] : [worker()])],
+  plugins: [react(), ...(single ? [alone(), viteSingleFile()] : [worker()])],
   build: { copyPublicDir: !single, assetsInlineLimit: single ? 1e8 : 0 },
 })

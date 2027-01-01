@@ -55,11 +55,26 @@ for (const [where, go] of [
   ['꺼내기', async (p: Page) => { await tap(p, '꺼내기'); await p.getByLabel('머릿속에 있는 것').fill('그냥 죽고 싶다'); await tap(p, '꺼내 놓기') }],
   ['자책', async (p: Page) => { await tap(p, '막혔어요'); await tap(p, /자책이/); await p.getByLabel('직접 적기').fill('사라지고 싶어'); await tap(p, '이 말이에요') }],
   ['밤 한 줄', async (p: Page) => { await tap(p, '하루 맺기'); await p.getByLabel('오늘에 대해 한 줄').fill('자살 생각이 난다'); await tap(p, '다음') }],
+  ['이미 했어요', async (p: Page) => { await tap(p, '이미 했어요'); await p.getByLabel('직접 적기').fill('살기 싫다는 생각'); await tap(p, '넣기') }],
+  ['진료 메모', async (p: Page) => { await tap(p, '더 보기'); await tap(p, /^진료 메모/); await p.getByLabel('의사에게 하고 싶은 말').fill('요즘 죽고 싶을 때가 있어요'); await tap(p, '적기') }],
+  ['접기', async (p: Page) => { await tap(p, '막혔어요'); await tap(p, /너무 커 보여요/); await p.getByLabel('커 보이는 일').fill('그냥 사라지고 싶다'); await tap(p, '접어 볼게요') }],
 ] as const) test(`위험한 말이 보이면 바로 109로 잇는다: ${where}`, async ({ page }) => {
   await open(page, NIGHT)
   await go(page)
   await expect(page.locator('a[href="tel:109"]')).toBeVisible()
+  await expect(page.locator('a[href="sms:109"]')).toBeVisible()
   await expect(page.locator('a[href="tel:119"]')).toBeVisible()
+})
+
+test('위험한 줄과 함께 적은 다른 할 일은 잃지 않는다', async ({ page }) => {
+  await open(page)
+  await tap(page, '꺼내기')
+  await page.getByLabel('머릿속에 있는 것').fill('우유 사기\n죽고 싶다')
+  await tap(page, '꺼내 놓기')
+  await expect(page.locator('a[href="tel:109"]')).toBeVisible()
+  await tap(page, '뒤로'); await tap(page, '바구니 보기')
+  await expect(page.getByText('우유 사기')).toBeVisible()
+  await expect(page.getByText('죽고 싶다')).toHaveCount(0)
 })
 
 test('인터넷이 끊겨도 열리고 기록된다', async ({ page, context }) => {

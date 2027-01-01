@@ -1,11 +1,12 @@
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
-import { catchUp, flush, load } from './engine/store'
+import { catchUp, flush } from './engine/store'
 import { Net } from './ui/Net'
+import { start } from './ui/host'
 import { probe } from './ui/push'
 import './app.css'
 
-void load().then(probe)
+void start().then(probe)
 createRoot(document.getElementById('root')!).render(<Net><App /></Net>)
 addEventListener('pagehide', flush)
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else catchUp() })

@@ -10,6 +10,7 @@ import type { Sky } from '../engine/sun'
 import { whyFor } from '../engine/evidence'
 import { Cloth } from './Cloth'
 import { Icon, dyeVars, say, type Nav } from './bits'
+import { host } from './host'
 import { FoldCard, type Folder } from './Fold'
 import { sfx } from './sound'
 import { canInstall, install, isIOS, isInstalled } from './install'
@@ -130,7 +131,7 @@ function WakeUp({ first, now, night, dayStart }: { first: boolean; now: number; 
           </button>
         ))}
       </div>
-      {first && <p className="small">적는 것은 모두 이 기기에만 남아요. 가입도 없어요.</p>}
+      {first && <p className="small">{host.place === 'device' ? '적는 것은 모두 이 기기에만 남아요. 가입도 없어요.' : '적는 것은 나만 볼 수 있게 저장돼요.'}</p>}
     </section>
   )
 }

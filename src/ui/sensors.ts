@@ -1,3 +1,5 @@
+import { host } from './host'
+
 /**
  * 폰의 자세로 몸의 자세를 짐작한다.
  * 위쪽 방향을 기기 좌표로 바꾸면, 누워서 보는 폰은 화면이 아래(z<0)나 옆(|x|↑)을 향하고
@@ -6,6 +8,8 @@
 type Ask = { requestPermission?: () => Promise<string> }
 export interface Up { x: number; y: number; z: number }
 
+/** 몸으로 할 수 있는 기기인가 */
+export const canTilt = () => host.sensors && typeof DeviceOrientationEvent !== 'undefined' && 'ontouchstart' in window
 export async function allowMotion(): Promise<boolean> {
   try {
     if (typeof DeviceOrientationEvent === 'undefined') return false
