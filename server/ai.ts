@@ -4,10 +4,10 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import type { LT, Profile } from '../shared/types.ts';
 import { SYSTEM, P, context, CATS } from '../shared/prompts.ts';
 
-/** Claude 호출. 키가 없으면 앱은 내장 규칙 엔진으로 돈다. */
+/** Claude 호출. 키가 없으면 앱은 내장 규칙 엔진으로 돈다. HARU_AI=on은 `ant auth login`으로 로그인해 둔 컴퓨터에서 키 없이 쓸 때 */
 export const MODEL = process.env.HARU_MODEL || 'claude-opus-5-6';
 let client: Anthropic | null = null;
-export const aiOn = (): boolean => !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
+export const aiOn = (): boolean => !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || process.env.HARU_AI === 'on');
 const api = (): Anthropic => (client ??= new Anthropic({ timeout: 120_000, maxRetries: 2, ...(process.env.HARU_AI_BASE ? { baseURL: process.env.HARU_AI_BASE } : {}) }));
 
 const Step = z.object({ t: z.string(), min: z.number() });

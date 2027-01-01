@@ -1,3 +1,4 @@
+import './env.ts';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { existsSync, readFileSync } from 'node:fs';
@@ -6,8 +7,6 @@ import { Agent } from './agent.ts';
 import { makeApp } from './app.ts';
 import { aiOn, MODEL } from './ai.ts';
 import { newVapid } from './push.ts';
-
-if (existsSync('.env')) process.loadEnvFile('.env');
 
 export async function start(port = +(process.env.PORT ?? 8787), file = process.env.HARU_DB ?? 'data/haru.db') {
   const db = new Db(file);

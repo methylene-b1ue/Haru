@@ -1,0 +1,25 @@
+# 내 도메인으로 띄우기: DOMAIN=haru.example.com docker compose up -d
+# Caddy가 HTTPS 인증서를 알아서 받아온다 (알림은 HTTPS 주소에서만 켜진다)
+services:
+  haru:
+    build: .
+    restart: unless-stopped
+    environment:
+      HARU_TRUST_PROXY: "1"
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      HARU_MODEL: ${HARU_MODEL:-}
+      HARU_AI_DAILY: ${HARU_AI_DAILY:-60}
+      HARU_INVITE: ${HARU_INVITE:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+    volumes:
+      - haru:/app/data
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN:?DOMAIN에 내 주소를 적어주세요} --to haru:8787
+    ports: ["80:80", "443:443"]
+    volumes:
+      - caddy:/data
+volumes:
+  haru:
+  caddy:
